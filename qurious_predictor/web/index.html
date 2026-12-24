@@ -203,7 +203,7 @@ td.skills .sk { white-space: nowrap; margin: 1px 12px 1px 0; }
 .picker-pop { position: absolute; z-index: 20; top: calc(100% + 3px); left: 0; min-width: 100%; max-height: 360px;
   display: flex; flex-direction: column; background: #16120d; border: 1px solid var(--gold2); border-radius: 5px;
   box-shadow: 0 8px 24px #000c, inset 0 0 0 1px #00000080; }
-.picker-pop input { margin: 6px; height: 30px; }
+.picker-pop input { margin: 6px; height: 30px; width: calc(100% - 12px); min-width: 0; }
 .picker-list { overflow: auto; padding: 2px 0 4px; }
 .picker-item { display: flex; align-items: center; gap: 7px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
 .picker-item:hover, .picker-item.active { background: linear-gradient(90deg, #4a3a20, #2a2216); }
@@ -1240,7 +1240,7 @@ function renderHead() {
     ${mask(PARTS[a.part], "var(--gold)", partLabel(a.part))}<span class="big">${esc(a.name)}</span>
     <span>${a.slots.map(l => slot(l, false)).join("")}</span>
     <span>${a.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}<span>${esc(s.name)} Lv${s.level}</span></span>`).join("")}</span>
-    <span class="rar">${esc(tr("Rarity {rarity}", { rarity: a.rarity }))}</span><span class="cost">${esc(tr("Cost {cost}", { cost: a.cost }))}</span>
+    <span class="rar">R${a.rarity}</span><span class="cost">cost${a.cost}</span>
     ${a.count ? `<span class="own">${esc(tr("✓ crafted ×{count}", { count: a.count }))}</span>` : `<span class="muted">${esc(tr("not crafted yet"))}</span>`}
     <div class="note">${tr(`<b>Rolls</b> = 1 is the next "{type}" on this piece, 2 the one after, and so on. This sequence{generator} is shared by every armor piece with cost {cost} and the same augment option ({same} crafted in your box). Augmenting any of them moves it forward, so reload the save after each augment. Other options and costs can share this sequence too; follow the saved plan's order.`, { type: tp.name, generator: seed !== "" ? tr(" (generator {seed})", { seed }) : "", cost: a.cost, same })}</div>`;
 }
@@ -1927,7 +1927,12 @@ function renderInvTable() {
 
 /* ---- main tabs: groups of modes ------------------------------------------------------------------ */
 const GROUPS = [
-  { id: "pred", name: "Predictions", modes: [["piece", "Selected piece"], ["all", "Search all listed armor"], ["rank", "Ranking"], ["talisman", "Talismans"]] },
+  { id: "pred", name: "Predictions", modes: [
+    ["piece", "Target armor augments", "Select a target armor piece to predict its augment results."],
+    ["all", "Target condition augments", "Select target conditions to filter all matching armor augment results."],
+    ["rank", "Augment result ranking", "Ranking of matching armor augment results."],
+    ["talisman", "Talismans"],
+  ] },
   { id: "equip", name: "My equipment", modes: [["inventory", "Inventory"], ["optimizer", "My Loadouts"], ["export", "Export"]] },
   { id: "build", name: "Set builder", modes: [["builder", "Set builder"], ["planner", "Saved sets & planner"]] },
   { id: "skills", name: "Skills", modes: [["skills", "Skills"]] },
@@ -2061,7 +2066,8 @@ $("catalogpending").addEventListener("change", renderSkillCatalog);
 function renderGroups() {
   const g = groupOf(S.mode);
   $("groups").innerHTML = GROUPS.map(x => `<span class="gtab ${x.id === g.id ? "on" : ""}" data-group="${x.id}">${esc(tr(x.name))}</span>`).join("");
-  $("modes").innerHTML = g.modes.map(([id, name]) => `<span class="mode ${id === S.mode ? "on" : ""}" data-mode="${id}">${esc(tr(name))}</span>`).join("");
+  $("modes").innerHTML = g.modes.map(([id, name, tip]) =>
+    `<span class="mode ${id === S.mode ? "on" : ""}" data-mode="${id}"${tip ? ` title="${esc(tr(tip))}"` : ""}>${esc(tr(name))}</span>`).join("");
   $("modes").style.display = g.modes.length > 1 ? "" : "none";
 }
 $("groups").addEventListener("click", e => {
