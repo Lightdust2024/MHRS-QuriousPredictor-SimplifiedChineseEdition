@@ -145,13 +145,37 @@ VALUES = {
 from .skill_values_extra import UNVERIFIED_VALUES, VALUES_EXTRA
 
 VALUES.update(VALUES_EXTRA)
+from .skill_values_zh import DESCRIPTIONS_ZH, UNVERIFIED_ZH, VALUES_ZH
+
+for _name, _levels in VALUES_ZH.items():
+    _entry = VALUES.get(_name) or UNVERIFIED_VALUES.get(_name)
+    if _entry is not None:
+        _entry["zh-cn"] = _levels
+for _name, _text in DESCRIPTIONS_ZH.items():
+    _entry = VALUES.get(_name) or UNVERIFIED_VALUES.get(_name)
+    if _entry is not None:
+        _entry.setdefault("description", {})["zh-cn"] = _text
+for _name, _levels in UNVERIFIED_ZH.items():
+    _entry = UNVERIFIED_VALUES.get(_name)
+    if _entry is not None:
+        _entry["zh-cn"] = _levels
+
+
+def _language(lang: str | None) -> str:
+    code = (lang or "").lower()
+    if code in ("pt", "pt-br"):
+        return "pt"
+    if code.startswith("zh"):
+        return "zh-cn"
+    return "en"
 
 
 def supplement(names: dict, maximum: int, lang: str) -> dict | None:
     values = VALUES.get(names.get("en", "")) or UNVERIFIED_VALUES.get(names.get("en", ""))
     if not values or len(values["en"]) != maximum:
         return None
-    language = "pt" if lang in ("pt", "pt-br") else "en"
-    return {"levels": values[language], "status": values.get("status", "supplemented"),
-            "description": values.get("description", {}).get(language),
+    language = _language(lang)
+    description = values.get("description", {})
+    return {"levels": values.get(language) or values["en"], "status": values.get("status", "supplemented"),
+            "description": description.get(language) or description.get("en"),
             "source": {"name": values["source"][0], "url": values["source"][1]}}

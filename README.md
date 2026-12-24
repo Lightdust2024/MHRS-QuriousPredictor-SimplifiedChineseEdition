@@ -1,316 +1,121 @@
-# MH Rise Qurious Predictor
+# MH Rise 怪异炼化预测器（简体中文汉化版）
 
-Offline predictor for **Qurious Crafting** of armor (augments) in *Monster Hunter Rise: Sunbreak*
-(PC/Steam). It reads your save and shows the **next augment results** of every qurious-capable armor
-piece in the game (crafted or not) for each option of the game's menu: **Augment**,
-**Augment: Stability**, **Augment: Skills+** and **Augment: Slots+**. Filters search ahead until they
-find what you want (skills at a minimum level, with AND/OR, minimum slots, defense, no skill loss, no
-negative resistance), one search can look through every armor piece at once, and a **Ranking** tab
-scores every piece's next augments with weighted skill presets. A **Talismans** tab predicts the
-next talismans of every Melding Pot method. Under **My equipment**, an **Inventory** ranks the armor
-and talismans you own, **My Loadouts** shows the loadouts of your save (and searches one again in the Set builder), and **Export** writes
-your talismans, armor and decorations (wiki-db import lines, CSV or JSON). The **Set builder** is a
-skill simulator that also counts future qurious augments and talismans: it finds the armor set
-that needs the fewest rolls.
+*Monster Hunter Rise: Sunbreak*（PC/Steam）防具**怪异炼化**（强化）的离线预测工具：它读取你的存档，显示游戏中每件可怪异炼化防具（无论是否已制作）在游戏菜单每个选项下的**下一次炼化结果**，选项包括 **怪异强化**、**怪异强化·稳定型**、**怪异强化·技能特化型** 和 **怪异强化·插槽特化型**。筛选器会向前搜索，直到找到你想要的结果（技能达到最低等级，支持 AND/OR、最低插槽数、防御力、技能不丢失、耐性不降低）；一次搜索可以同时查找所有防具；**排名** 标签页用加权技能预设为每件防具的下一次炼化打分。**护石** 标签页预测每种 Melding Pot 方式接下来的护石。在 **我的装备** 下，**装备库** 为你拥有的防具和护石排名，**我的配装** 显示你存档中的配装（并可在 配装器 中重新搜索其中一套），**导出** 导出你的护石、防具和装饰品（wiki-db 导入行、CSV 或 JSON）。**配装器** 是一个技能模拟器，也会把未来的怪异炼化和护石计入：它找出所需炼化次数最少的防具组合。
 
-The game does not need to be running and no mod is needed. The save is only read, never written.
+游戏无需运行，也不需要任何 mod。存档只会被读取，绝不会写入。
 
-## Download
+## 关于本汉化版
 
-Get `MHRiseQuriousPredictor-<version>-windows.zip` from the
-[Releases](../../releases) page, unzip and run `MHRiseQuriousPredictor.exe`. No installation and no
-Python needed. The window uses Microsoft Edge WebView2, which ships with Windows 10/11.
+本仓库是 [Gustavo-Ragazzi/mhrise-qurious-predictor](https://github.com/Gustavo-Ragazzi/mhrise-qurious-predictor) 的简体中文汉化版，基于上游 v0.27.7（提交 `4cd4ce5`）。本汉化版为界面和程序提示增加了可扩展的多语言框架、系统语言自动检测与界面语言切换，翻译了界面、文档与技能数值补充说明，并附带完整的简体中文语言目录；预测、炼金、配装搜索等核心算法未作改动。
 
-The executable is not code-signed, so Windows SmartScreen may warn on first launch
-("More info" → "Run anyway").
+原项目及本汉化版均以 MIT 许可证发布：原始版权归原项目作者与贡献者所有，详见 [LICENSE](LICENSE)；本汉化版新增与修改的部分同样遵循 MIT 许可证。再分发（包括打包 exe）时请保留 [LICENSE](LICENSE) 及其中全部版权声明。
 
-The app finds the game and your Steam saves on its own (any Steam account on the PC); use
-**Game folder…** if the game is installed somewhere unusual. On first launch it reads the game
-data and icons from your install (a few seconds) and caches them in
-`%LOCALAPPDATA%\mhrise-qurious-predictor`.
+## 下载
 
-## How to use
+从 [Releases](../../releases) 页面获取 `MHRiseQuriousPredictor-<version>-windows.zip`，解压并运行 `MHRiseQuriousPredictor.exe`。无需安装，也不需要 Python。窗口使用 Microsoft Edge WebView2，Windows 10/11 自带。
 
-The window has three main tabs: **Predictions** (Selected piece, Search all listed armor, Ranking,
-Talismans), **My equipment** (Inventory, My Loadouts, Export) and **Set builder**.
+可执行文件没有代码签名，因此 Windows SmartScreen 可能在首次启动时警告（“更多信息”→“仍要运行”）。
 
-1. Pick your hunter. The list on the left has every qurious-capable armor piece (master rank),
-   grouped by rarity; filter by name or skill, part and rarity, or switch on **Crafted only**.
-2. **Selected piece**: click a piece and pick the augment option tab. The **Rolls** column counts augments: 1 is what
-   that option gives on the next augment of this piece, 2 the one after, and so on (200 rolls by default; the
-   value is remembered).
-3. To look for something specific, add filters. A skill filter means "at least this level on the piece
-   after the augment". **Add** requires one more skill (AND); **Or** accepts this skill instead of the
-   last one added (for example *Frenzied Bloodlust ≥ Lv1 or Mail of Hellfire ≥ Lv1*). The search runs
-   on every CPU core until it finds up to 50 matching rolls per option; matches appear as they are
-   found.
-4. **Search all listed armor**: with filters set, press **Search** to find, for every piece listed on
-   the left and every augment option, the closest roll that passes them, closest first. Here a wanted
-   skill must be added by the augment itself. Click a result to open that piece.
-5. **Ranking**: pick a preset of skill weights on the left and press **Rank**. Every augment option of
-   every piece (filtered by part, rarity and "Crafted only") is simulated for the next N rolls and the
-   best roll of each piece and option is listed, sorted by **Score** (the piece after the augment: its
-   skills, including the ones it loses, plus its slots) or by **Gain** (what the augment adds or
-   removes); filter by augment option and minimum score, and click Rank, Score, Gain or Rolls to sort.
-   The Ranking tab has its own filters (for example *Blood Awakening ≥ Lv1*: only rolls
-   that keep or reach it are ranked). Presets can be created (every weight 0), cloned, renamed,
-   deleted, and copied in or out as text with **Import** / **Export**.
-6. Each roll shows the defense change, the resulting slots (qurious slots in green), the five
-   resistances and the skills gained/lost.
-7. **Talismans**: pick a melding method (and, for Reflecting Pool, Haze, Moonbow, Aurora and Qurious
-   Cyclus, the skill you would pick) to list the next talismans it makes: skills, levels and slots.
-   **Talismans** sets how far to look, up to 100,000,000 (20 million take a few seconds). Filter by **Skill 1** and **Skill 2** (each "any skill" or a skill at a minimum level, in either
-   position, like the two skills a talisman can have) and minimum slots: only the matching talismans
-   are listed. Each talisman has:
-   * **Score**: its skills and slots weighted by a Ranking preset (**Score with**; skill rarity tiers
-     and slot values as in the Ranking tab), and **Rank**, its place by score among all the simulated
-     talismans (equal scores share a rank);
-   * **Perfection**: its skill levels plus slot levels against the best talisman this method can make
-     with the same skills (100% = **GOD**, a god charm); the three small bars under it are skill 1,
-     skill 2 and slots.
+应用会自动找到游戏和你的 Steam 存档（PC 上任意 Steam 账号）；如果游戏安装在非常规位置，请使用 **游戏目录…**。首次启动时，它会从你的安装目录读取游戏数据和图标（需要几秒钟），并缓存到 `%LOCALAPPDATA%\mhrise-qurious-predictor`。
 
-   Click Talisman, Rank, Score or Perfection to sort: the 1,000 best rows for that sort are shown
-   (filtering and sorting run on all the simulated talismans). Each method has its own sequence in the save,
-   advanced once per talisman, whatever the materials or the number of talismans per meld; only that
-   method moves it. Notes:
-   * when the picked skill misses (its pick rate is below 100%), skill 1 is a random skill: marked
-     *missed*;
-   * Qurious Cyclus replaces a second skill equal to the picked one using a generator that is not in
-     the save, so that second skill is shown as *?*;
-   * the game keeps the last random skills of each queue slot in memory only: melding other methods in
-     the same session before Aurora or Cyclus can, rarely, change their second skill. Right after
-     loading the save the prediction is exact.
+## 界面语言
 
-8. **Inventory**: every armor piece in your box (low, high and master rank, with its qurious augments
-   applied: defense, resistances, slots and skill changes) and every talisman, scored with a Ranking
-   preset (**Score with**). Armor gets a **Rank** among all your armor and a **Part rank** among your
-   pieces of the same part; talismans get a **Rank** and a **Perfection** against the best talisman
-   any melding method can make with the same skills (**Best from** names that method). Filter by
-   part, name or skill, or **Qurious only**, and click the column titles to sort.
+界面文案提供简体中文和 English。启动时按 Windows 的显示语言自动选择（中文系统使用简体中文，其他系统使用 English），无需设置。
 
-9. **Set builder** (a skill simulator like the one on mhrise.wiki-db.com): add the skills you want
-   and their levels, the weapon's decoration slots and the armor ranks, then **Search**. It looks
-   through game armor (to craft), your own armor with its qurious augments and your talismans, and
-   places decorations (every decoration, or **Only my decorations**: as many as you have, in the box
-   and slotted). **My armor** / **My talismans** add what is in your box as it is; independently,
-   with **Qurious rolls** = N every qurious-capable piece can also take any of its next N augments
-   of each of the four options (Augment, Stability, Skills+, Slots+, on a copy without augments), and
-   with **Talisman rolls** = N any of the next N talismans of Qurious Melding—Vigor and of Qurious
-   Melding—Cyclus with any skill it can pick. There is no limit on N (it runs in Rust; very large
-   values take longer). **Results** sets are listed (20 by default), fewest rolls first (equal rolls:
-   the best defense, or the best score with a Ranking preset); the search stops at the **Time limit**
-   and then says so. While it runs it shows what it is doing (augments simulated, combinations tried,
-   the roll budget it reached); **Stop** ends it and lists the sets found so far. With **Saved sets'
-   pieces** the qurious pieces and talismans of every saved set are used too, as they will be once
-   made (tagged *planned*, with the rolls left in that set's roadmap): the list goes from sets with
-   your armor and game armor, to sets with those planned pieces, to sets with new rolls. New rolls
-   never break the saved sets' roadmap: on a sequence it uses, a new augment is either one of the
-   roadmap's own augments put on another piece where that leaves the generator at the same place
-   (*in plan*, the rest of the roadmap unchanged; never one of the augments it keeps), or comes after
-   the roadmap (*after plan*). Talismans likewise. Roll counts are augments from now, roadmap included. Click a wanted skill to change its level. The **Qurious** column shows what
-   qurious crafting changes on each piece: the augments it already has, or the one to roll.
-   **Exclude** keeps armor pieces out (**Exclude piece**) or every piece, talisman and decoration with
-   a skill (**Avoid skill**, for example Dragonheart). A set's rolls are
-   counted per sequence: two pieces with the same augment cost and option share one sequence, so
-   augments #3 and #7 of it cost 7 rolls, not 10, and need different roll numbers. An augment draws
-   from the generator a different number of times on different pieces, so after the first augment two
-   pieces are often at different places of the same sequence: two pieces of one sequence are only
-   combined when the second piece's augment still comes after the first piece's (checked against the
-   save). Below the set,
-   **what to do** lists the pieces to craft, which augment to keep on which piece and which talisman
-   to keep.
-10. **My Loadouts**: the loadouts of your save (what you wear now and every My Set) in a list on
-    the left; pick one to see its weapon, pieces, decorations, talisman and skills on the right.
-    **Search again** opens the Set builder with every skill of the loadout (each at its level) and
-    its weapon's slots, ready for you to search.
-11. **Saved sets & planner** (under Set builder): **Save set** on a Set builder result keeps it.
-    A piece or talisman a set takes from another saved set's plan (*planned*) counts as one of its
-    own rolls, so it stays in the roadmap when that other set is changed, saved again or deleted.
-    Opening the tab checks every saved set against the save as it is now (again only after the save
-    changed): **Now** shows the augments the planner needs for that set alone, in gold when that
-    differs from what the set was saved with and with ⚠ when it is much more. A set saved with pieces
-    inside or after the other saved sets' roadmap needs that roadmap: when the set alone would need
-    more, Now counts along the roadmap of every saved set (up to the set's last piece on each
-    sequence) and says *needs the other saved sets*. **Search again** opens
-    the Set builder with the set's skills and weapon slots, ready for you to search. Tick
-    saved sets (the header box ticks them all; click Set, Saved, Rolls then or the tick column to sort) and press
-    **Make plan** for a roadmap from the save as it is now, shown per sequence as a route from the save to
-    each piece (how many rolls from the save and from the previous piece), with the rolls per augment option
-    and the total on top and Amber Essence as items. The plan is kept (also when the app is closed).
-    As you roll, save in game and press **Reload save**: nothing is planned again, the plan is ticked off
-    from the save in a moment (each sequence is looked for along the plan's own route: steps passed are
-    *done ✓*, the next one is marked with how many augments are left, a step passed whose result is not
-    in your box is flagged, and a sequence that is nowhere on its route, because something else was
-    augmented on it, says *off the plan: press Make plan again*). When the augments before a wanted one go on another
-    piece, that piece gets its own blue card on the route (*only for rolls · no set*): how many
-    augments, what the last one gives (to check you are on the plan before the augment that counts)
-    and, per rarity, two other pieces that can take them instead. Click one of them, *+N more* or
-    *Change piece* to pick the piece you will really use: the picker lists every piece that works, per
-    rarity, with what the last throwaway augment gives on it (what you lose and gain on that roll, so
-    you know exactly where to stop); the card, the copies to craft and the progress then follow that
-    piece, and *Back to the plan's piece* undoes it. A new plan starts without picks. Every piece draws from the same sequence, but how many draws an augment takes
-    depends on the piece's own skills (not its rarity or price), so only some pieces work: the picker lists only the ones after which the wanted augment still comes
-    and the sequence ends at the same place. The *Now* column of the saved sets
-    is not worked out again on its own while a plan is shown (it plans every saved set together):
-    **Check sets** does it. Make plan again only when the plan says so or the ticked sets change: a
-    result already in your box (the piece with the wanted augment, or the talisman) is then listed as
-    *Already rolled* and not looked for again, and the rest of the roadmap stays the same; *Craft new copies* comes first: every piece is rolled on a new copy (one per result kept on
-    it, one more for a piece that takes the augments before another piece's result), so the pieces
-    you have and use are never touched. Talismans are a table: per Cyclus grade, how many to meld,
-    which skill to pick and the talisman to keep. The roadmap: per sequence, which
-    piece to augment how many times and which augment to keep, per Qurious Melding sequence how many
-    talismans to meld and which to keep, the pieces to craft, and the cost (zenny, Amber Essence
-    points, melding points, talismans used up by Cyclus), with how many of each Amber
-    Essence or melding material would pay it. What moves what: each augment cost and option has its
-    sequence selected by the game (some costs and options share it), Vigor has one sequence and
-    Cyclus one per grade of the picked skill. Inside a sequence the order matters: an augment moves it
-    by a different amount depending on what it rolls and sometimes on the piece, so the planner walks
-    each sequence with the pieces really augmented, finds every wanted result again (also after you
-    rolled something else) and picks the order that needs the fewest augments (more than six wanted
-    results on one sequence: the next closest each time, counted from where the roadmap is). When a cheaper piece of
-    the same cost gives the same result, the augments before a wanted one go on it.
-12. **Export**: talismans or qurious armor as wiki-db import lines (the same `ExportedTalismans.txt`
-    and `ExportedQuriousArmors.txt` MHRiseExporter writes), or talismans, all armor and decorations as
-    CSV or JSON; **Copy** or **Save as…**.
+窗口顶部的 **界面语言** 下拉框可以改为“跟随系统”或指定一种语言，修改后界面会立即以所选语言重新加载；旁边的 **名称** 下拉框单独控制游戏内装备、技能、护石等名称的语言（首次启动默认与界面语言一致）。
 
-### Built-in presets
+界面文案与程序提示来自 `qurious_predictor/locales/` 下的翻译目录，键是英文原文，未翻译的键回退为英文。添加一种新语言只需在该目录新建一个模块（例如 `fr.py`），设置 `CODE = "fr"`、`NAME = "Français"` 和 `MESSAGES = {"英文原文": "译文"}`：启动时会自动发现它，`fr-FR`、`fr-CA` 等区域变体会自动归一到 `fr`，界面语言下拉框也会列出该语言。改动界面后请确保 `index.html` 里新增的文案键都有对应译文（`tests/test_i18n.py` 会检查中文界面的覆盖情况）。
 
-Damage skills (Attack Boost, Weakness Exploit, Bloodlust, Mail of Hellfire, Burst, Coalescence...)
-and Wirebug skills (Wirebug Whisperer, Wind Mantle, Frenzied Bloodlust) are in every preset, taken
-from common Sunbreak endgame builds of all 14 weapons. Weapon skills are split by class, because
-armor often pairs a skill of each (Handicraft 3 + Ammo Up 3) and only one of them helps you:
+技能数值补充文本（**技能** 标签页的数值补充说明）在 `qurious_predictor/skill_values_*.py` 中按语言提供，目前有英文、葡萄牙文和简体中文，其他界面语言回退为英文。
 
-* **All skills (Blademaster + Gunner)**: everything, element skills included.
-* **Blademaster** / **Gunner**: the class's own weapon skills (sharpness, guard, shelling, horns...
-  or ammo, arrows, recoil, reload...) plus element skills.
-* **Blademaster, no element** / **Gunner, no element**: without skills that only boost element
-  (element attack, Critical Element, Element Exploit, Dragon Conversion, Teostra Blessing). Skills
-  that boost raw and element (Mail of Hellfire, Coalescence, Burst, Dereliction) stay.
+## 使用方法
 
-Their weights per skill level follow how hard the skill is to get, read from the game data:
+窗口有三个主标签页：**预测**（所选装备、搜索列表全部装备、排名、护石）、**我的装备**（装备库、我的配装、导出）和 **配装器**。
 
-| Tier | Weight | Example |
+1. 选择你的猎人。左侧列表包含所有可怪异炼化的防具（大师位），按稀有度分组；可按名称或技能、部位和稀有度筛选，也可以打开 **仅已制作**。
+2. **所选装备**：点击一件防具并选择炼化选项标签。**次数** 列表示炼化次数：1 是该选项对这件防具下一次炼化的结果，2 是再下一次，依此类推（默认 200 次；该数值会被记住）。
+3. 要查找特定结果，添加筛选条件。技能筛选表示“炼化后这件防具至少达到该等级”。**添加** 会再要求一个技能（AND）；**或** 接受用这个技能代替上一次添加的技能（例如 *Frenzied Bloodlust ≥ Lv1 或 Mail of Hellfire ≥ Lv1*）。搜索会跑满所有 CPU 核心，直到每个选项最多找到 50 个符合条件的炼化结果；匹配结果会在找到时立即出现。
+4. **搜索列表全部装备**：设置筛选条件后按 **搜索**，为左侧列出的每件防具和每个炼化选项找出最接近满足条件的炼化结果，最接近的排在前面。在这里，想要的技能必须由炼化本身添加。点击某个结果即可打开那件防具。
+5. **排名**：在左侧选择一个技能权重预设，然后按 **排名**。每件防具的每个炼化选项（按部位、稀有度和 **仅已制作** 筛选）都会模拟接下来的 N 次炼化，并列出每件防具、每个选项的最佳结果，可按 **评分**（炼化后的防具：其技能，包括失去的技能，加上插槽）或 **增益**（炼化增加或移除了什么）排序；可按炼化选项和最低分数筛选，点击 排名、评分、增益 或 次数 进行排序。排名标签页有自己独立的筛选条件（例如 *Blood Awakening ≥ Lv1*：只有保持或达到该条件的炼化结果才参与排名）。预设可以新建（所有权重为 0）、克隆、重命名、删除，也可以通过 **导入** / **导出** 以文本形式复制进出。
+6. 每个炼化结果显示防御力变化、炼化后的插槽（怪异插槽为绿色）、五项耐性以及获得/失去的技能。
+7. **护石**：选择一种鉴定方式（对于 水镜、阳炎、月虹、极光和怪异炼金术·圆环，还要选择你会选取的技能），列出它接下来生成的护石：技能、等级和插槽。**护石** 设置查看范围，最高 100,000,000（2000 万只需几秒）。可按 **技能 1** 和 **技能 2**（各自为“任意技能”或某个最低等级的技能，位置不限，对应护石可能拥有的两个技能）以及最低插槽数筛选：只有匹配的护石才会列出。每个护石包括：
+   * **评分**：其技能和插槽按排名预设（**评分预设**；技能稀有度档位和插槽价值与排名标签页相同）加权得到的分数；以及 **排名**，即它在所有模拟护石中按分数的名次（分数相同则名次相同）；
+   * **完美度**：其技能等级加插槽等级，与该鉴定方式在相同技能下能做出的最佳护石相比（100% = **完美**，神护石）；下面三根小条分别表示技能 1、技能 2 和插槽。
+
+   点击 护石、排名、评分 或 完美度 可排序：显示该排序下最好的 1,000 行（筛选和排序都在所有模拟护石上进行）。每种鉴定方式在存档中都有自己的序列，每鉴定一个护石前进一次，与材料或每次鉴定的护石数量无关；只有该方式会推进它的序列。注意：
+   * 当所选技能未命中（其选取率低于 100%）时，技能 1 是随机技能：会标记为 *missed*；
+   * 怪异炼金术·圆环 会用存档中不存在的生成器替换一个与所选技能相同的第二技能，因此该第二技能显示为 *?*；
+   * 游戏只在内存中保留每个队列槽位最后的随机技能：在同一次游戏会话中，如果在 极光或圆环 之前鉴定了其他方式，偶尔会改变它们的第二技能。刚读取存档后，预测是精确的。
+8. **装备库**：你道具箱中的每件防具（下位、上位和大师位，并应用其怪异炼化：防御力、耐性、插槽和技能变化）以及每个护石，都会按 排名 预设（**评分预设**）评分。防具会在你所有防具中获得一个 **排名**，并在同部位的防具中获得一个 **部位排名**；护石会获得一个 **排名**，以及相对于任何鉴定方式在相同技能下能做出的最佳护石的 **完美度**（**最佳来源** 指明该方式）。可按部位、名称或技能筛选，或使用 **仅怪异炼化**；点击列标题可排序。
+9. **配装器**（类似 mhrise.wiki-db.com 上的技能模拟器）：添加你想要的技能及其等级、武器的装饰品插槽和防具等级（rank），然后按 **搜索**。它会查找游戏内防具（需要制作）、你已有的防具（含其怪异炼化）和你的护石，并安排装饰品（所有装饰品，或 **仅使用我的装饰品**：有多少用多少，包括道具箱中和已镶嵌的）。**我的装备** / **我的护石** 把道具箱中的装备按原样加入；此外，可以单独设置 **怪异强化次数** = N，让每件可怪异炼化的防具也能采用四种选项（怪异强化、稳定型、技能特化型、插槽特化型）各自接下来 N 次炼化中的任意一次（在一件没有炼化的复制品上）；设置 **护石炼金次数** = N，则可采用 怪异炼金术·霸气 和 怪异炼金术·圆环 接下来 N 个护石中的任意一个，技能可任选其能选到的。N 没有上限（在 Rust 中运行；数值极大时会比较慢）。会列出 **结果** 套配装（默认 20 套），炼化次数最少者优先（次数相同：防御力最高，或按 排名 预设分数最高）；搜索到 **时间上限** 时停止并会说明。运行期间会显示当前进度（已模拟的炼化、已尝试的组合、已达到的炼化次数预算）；**停止** 会终止搜索并列出目前找到的配装。打开 **已保存套装的装备** 后，每个已保存配装中的怪异炼化防具和护石也会按完成后的样子被采用（标记为 *planned*，附带该配装路线图中剩余的炼化次数）：列表会从使用你已有防具和游戏内防具的配装，扩展到使用这些计划中装备的配装，再到使用全新炼化的配装。新的炼化绝不会破坏已保存配装的路线图：在它使用的某个序列上，新炼化要么是路线图自身的某项炼化放到另一件防具上、且使生成器停在同一位置（*in plan*，路线图其余部分不变；绝不会是它保留的那几项炼化），要么位于路线图之后（*after plan*）。护石同理。炼化次数是从现在算起的炼化数，包含路线图。点击想要的技能可更改其等级。**怪异炼化** 列显示怪异炼化在每件防具上的变化：它已有的炼化，或待炼化的那一次。**排除** 可以排除某些防具（**排除装备**），或排除所有带有某个技能的防具、护石和装饰品（**避开技能**，例如 Dragonheart）。一套配装的炼化次数按序列计算：两件炼化费用和选项相同的防具共用一个序列，因此该序列的第 3 次和第 7 次炼化总共算 7 次，而不是 10 次，并且需要不同的炼化编号。一次炼化在不同防具上从生成器抽取的次数不同，所以第一次炼化之后，两件防具常常处在同一序列的不同位置：同一序列的两件防具，只有当第二件的炼化仍排在第一件之后时才会组合（会对照存档检查）。配装下方，**操作步骤** 列出要制作的防具、哪件防具保留哪项炼化，以及保留哪个护石。
+10. **我的配装**：左侧列表显示你存档中的配装（当前装备和每个 我的套装）；选择一套即可在右侧查看其武器、防具、装饰品、护石和技能。**重新搜索** 会用该配装的每个技能（各自保持等级）和武器插槽打开 配装器，方便你直接搜索。
+11. **已保存套装与规划**（在 配装器 下）：在 配装器 的结果上按 **保存套装** 即可保存。一套配装从另一个已保存配装的计划中取用的防具或护石（*planned*）算作它自己的炼化之一，因此当那套配装被修改、重新保存或删除时，它仍会留在路线图中。打开该标签页时，会对照当前存档检查每个已保存配装（只有在存档变化后才再次检查）：**当前** 显示规划器为该配装单独所需的炼化，若与保存该配装时不同则显示为金色，若多出很多则带有 ⚠。一套配装如果保存时其防具位于其他已保存配装的路线图之内或之后，就需要那些路线图：当只计算该配装时需要更多炼化时，Now 会沿着每个已保存配装的路线图计数（到该配装在每个序列上的最后一件防具为止），并显示 *needs the other saved sets*。**重新搜索** 会用该配装的技能和武器插槽打开 配装器，方便你直接搜索。勾选已保存配装（表头的复选框可全选；点击 套装、保存时间、次数，或点击勾选列可排序），然后按 **生成规划**，以当前存档为起点生成路线图：按序列显示从存档到每件防具的路径（从存档算起以及从上一件防具算起各需多少次炼化），顶部显示各炼化选项的次数和总计，精气琥珀以物品形式列出。计划会被保留（关闭应用后也会保留）。炼化时，在游戏中保存并按 **重新读取存档**：不会重新规划，计划会立即根据存档勾销进度（每个序列都沿着计划自身的路径查找：已走过的步骤标记为 *done ✓*，下一步会标出还剩多少次炼化，已走过但结果不在道具箱中的步骤会被标记，而某个序列如果在它的路径上完全找不到——因为它在别的地方被炼化了——则显示 *off the plan: press Make plan again*）。当目标炼化之前的几次炼化要放到另一件防具上时，那件防具会在路径上拥有自己的蓝色卡片（*only for rolls · no set*）：要炼化多少次、最后一次会给出什么（用于在真正算数的那次炼化之前确认你仍在计划上），以及按稀有度列出的另外两件可以代替它承担这些炼化的防具。点击其中一件、*+N more* 或 *Change piece* 来选择你实际要用的防具：选择器会按稀有度列出所有可行的防具，并显示最后一次过渡炼化在它身上会给出什么（该次炼化的失去与获得，让你确切知道在哪里停下）；卡片、要制作的复制品和进度随后都会跟随这件防具，*Back to the plan's piece* 可撤销该选择。新计划开始时没有任何选择。每件防具都从同一个序列抽取，但一次炼化从生成器抽取多少次取决于防具自身的技能（而非稀有度或价格），因此只有部分防具可行：选择器只列出在其之后目标炼化仍会出现、且序列结束位置不变的防具。显示计划时，已保存配装的 *Now* 列不会自行重新计算（计划会一起规划所有已保存配装）：由 **检查套装** 负责。只有在计划提示或勾选的配装发生变化时才需要重新 Make plan：此时已经在道具箱中的结果（带有目标炼化的防具，或护石）会列为 *Already rolled*，不再重复查找，路线图其余部分保持不变；*Craft new copies* 优先：每件防具都在新的复制品上炼化（每个留在它身上的结果各需要一个复制品，承担另一件防具结果之前炼化的防具再多一个），因此你已有的、正在使用的防具绝不会被动到。护石是一张表：按圆环等级，列出要鉴定多少个、选择哪个技能以及保留哪个护石。路线图：按序列列出哪件防具炼化多少次以及保留哪项炼化，按 Qurious Melding 序列列出鉴定多少护石以及保留哪个，列出要制作的防具，以及花费（zenny、Amber Essence 点数、鉴定点数、圆环消耗的护石），并说明每种精气琥珀或炼金材料各需要多少个来支付。各项如何影响序列：每种炼化费用和选项的序列由游戏选定（部分费用和选项共用同一序列），霸气有一个序列，圆环则按所选技能的等级各有一个。序列内顺序有影响：一次炼化推进序列的幅度取决于它抽出的结果，有时还取决于防具，因此规划器会带着实际炼化的防具沿每个序列前进，重新找到每个目标结果（在你炼化了别的东西之后也是如此），并选出需要炼化次数最少的顺序（同一序列上有六个以上目标结果时：每次取从当前路线图位置算起最近的一个）。当费用相同的更便宜防具能给出相同结果时，目标炼化之前的炼化会放到它身上。
+12. **导出**：将护石或怪异炼化防具导出为 wiki-db 导入行（与 MHRiseExporter 写出的 `Exported护石.txt` 和 `ExportedQuriousArmors.txt` 相同），或将护石、所有防具和装饰品导出为 CSV 或 JSON；使用 **复制** 或 **另存为…**。
+
+### 内置预设
+
+伤害技能（Attack Boost、Weakness Exploit、Bloodlust、Mail of Hellfire、Burst、Coalescence……）和翔虫技能（Wirebug Whisperer、Wind Mantle、Frenzied Bloodlust）出现在每个预设中，取自全部 14 种武器的常见 Sunbreak 终局配装。武器技能按职业拆分，因为防具常常同时带有一个近战技能和一个远程技能（Handicraft 3 + Ammo Up 3），而其中只有一个对你有用：
+
+* **所有技能（剑士 + 枪手）**：全部技能，包括属性技能。
+* **剑士** / **枪手**：该职业自身的武器技能（斩味、防御、炮击、笛……或弹药、箭矢、后坐力、装填……）加上属性技能。
+* **剑士（无属性）** / **枪手（无属性）**：去掉只强化属性的技能（属性攻击、Critical Element、Element Exploit、Dragon Conversion、Teostra Blessing）。同时强化物理和属性的技能（Mail of Hellfire、Coalescence、Burst、Dereliction）保留。
+
+各技能每级的权重根据该技能获取的难度（从游戏数据读取）确定：
+
+| 档位 | 权重 | 示例 |
 | --- | --- | --- |
-| Armor only (no decoration, talisman or qurious) | 15 | Blood Awakening |
-| Talisman, no decoration, not from qurious | 14 | Dereliction |
-| Qurious can add it, no decoration | 13.5 | Mail of Hellfire, Wind Mantle |
-| Decoration Lv4 | 13 | Bloodlust |
-| Decoration Lv3 | 11 | Blood Rite |
-| Decoration Lv2 | 10 | Weakness Exploit |
-| Decoration Lv1 | 6 | Reload Speed |
+| 仅防具（无装饰品、护石或怪异炼化） | 15 | Blood Awakening |
+| 护石，无装饰品，非怪异炼化 | 14 | Dereliction |
+| 怪异炼化可添加，无装饰品 | 13.5 | Mail of Hellfire, Wind Mantle |
+| 4 级装饰品 | 13 | Bloodlust |
+| 3 级装饰品 | 11 | Blood Rite |
+| 2 级装饰品 | 10 | Weakness Exploit |
+| 1 级装饰品 | 6 | Reload Speed |
 
-Slots: a new Lv1 slot 7, Lv1→2 8, Lv2→3 9, Lv3→4 12 (so a Lv4 slot is worth 36).
+插槽：新增 1 级插槽 7 分，1→2 级 8 分，2→3 级 9 分，3→4 级 12 分（因此一个 4 级插槽值 36 分）。
 
-**The sequence is shared.** All armor pieces with the same augment cost (10, 12, … 20) and the same
-augment option use one sequence. Augmenting any of them moves it forward, so after augmenting:
-save in game, then press **Reload save**. Other options and costs are not affected.
+**序列是共享的。** 所有炼化费用（10、12、……20）和炼化选项相同的防具共用一个序列。对其中任何一件炼化都会推进该序列，因此炼化后：在游戏中保存，然后按 **重新读取存档**。其他选项和费用不受影响。
 
-## How it works
+## 工作原理
 
-The game decides augments with its own pseudo-random generators, one per augment cost and option
-(`FacilityDataManager.RandomSeedManual.CustomBuildup_TT_YY`), whose states are stored in the
-character save. This tool:
+游戏用自带的伪随机生成器决定炼化结果，每个炼化费用和选项对应一个生成器（`FacilityDataManager.RandomSeedManual.CustomBuildup_TT_YY`），其状态保存在角色存档中。本工具：
 
-1. decrypts the save (via [mhrise-exporter](https://github.com/Gustavo-Ragazzi/mhrise-exporter))
-   and reads the 56 generator states;
-2. re-implements the generator (`via.Random`, a xorshift128 with shifts 15/4/21) and
-   `ArmorCustomBuildupData.createResult`, the game's augment roll. The reference version is Python
-   (`qurious_predictor/engine.py`); searches run on a Rust port of it (`native/core`, loaded through
-   PyO3) on every CPU core, several million rolls per second;
-3. reads the augment tables (weights, costs, values), skill data and GUI icons from your own install.
+1. 解密存档（通过 [mhrise-exporter](https://github.com/Gustavo-Ragazzi/mhrise-exporter)）并读取 56 个生成器状态；
+2. 重新实现生成器（`via.Random`，移位为 15/4/21 的 xorshift128）和游戏的一次炼化掷值 `ArmorCustomBuildupData.createResult`。参考实现是 Python 版本（`qurious_predictor/engine.py`）；搜索使用它的 Rust 移植版（`native/core`，通过 PyO3 加载），跑满所有 CPU 核心，每秒数百万次炼化；
+3. 从你自己的游戏安装目录读取炼化表（权重、费用、数值）、技能数据和界面图标。
 
-Talismans work the same way: every Melding Pot method has its own generator in the save
-(`RandomSeedManual.MakaAlchemy*`; Qurious Cyclus has one per grade of the picked skill), and
-`qurious_predictor/melding.py` re-implements the game's melding lottery (`snow.data.alchemy.ReserveFunc`
-and `LotFunc`) on the melding tables read from your install. The Talismans tab runs the Rust port
-(`native/core/src/melding.rs`, about 5 million talismans per second), which filters, scores and sorts
-in place and returns only the rows shown; the Python version is the reference it is tested against.
+护石同理：每种 Melding Pot 方式在存档中都有各自的生成器（`RandomSeedManual.MakaAlchemy*`；怪异炼金术·圆环 按所选技能的等级各有一个），`qurious_predictor/melding.py` 基于从你的安装目录读取的鉴定表，重新实现了游戏的鉴定抽取逻辑（`snow.data.alchemy.ReserveFunc` 和 `LotFunc`）。护石标签页运行其 Rust 移植版（`native/core/src/melding.rs`，每秒约 500 万个护石），它原地完成筛选、评分和排序，只返回要显示的行；Python 版本是用来对照测试的参考实现。
 
-The Set builder runs `native/core/src/sets.rs`, an exact branch and bound
-adapted from mhrise-set-builder: candidates per part (dominated ones dropped), bounds on the wanted
-skill levels (decorations included) and on the value, and an exact decoration placement at each
-complete set. Future augments and talismans are candidates that cost rolls of their sequence; a later
-roll of a piece is dropped when an earlier one already gives at least the same wanted skills and slots,
-and the roll budget grows step by step (0, 1, 2, 3, 5, 8...) so close sets are found and proven quickly. Searches stop
-after 20 seconds and then say so. Tests compare it with a brute force on random sets and check every
-set found against the engine's own predictions (`tests/test_sets.py`).
+配装器 运行 `native/core/src/sets.rs`，它是改编自 mhrise-set-builder 的精确分支定界法：按部位生成候选（被支配的候选会丢弃），对目标技能等级（含装饰品）和分值设界，并在每个完整配装上做精确的装饰品摆放。未来的炼化和护石是消耗对应序列炼化次数的候选；如果某件防具较早的一次炼化已经给出至少同样好的目标技能和插槽，则它更晚的炼化会被丢弃；炼化预算逐步增长（0、1、2、3、5、8……），从而快速找到并证明接近的配装。搜索在 20 秒后停止并说明原因。测试会在随机配装上与暴力搜索对比，并对照引擎自身的预测检查找到的每一套配装（`tests/test_sets.py`）。
 
-The game executable is packed, so nothing was disassembled: the algorithm was reconstructed
-black-box, by calling the game's own functions through REFramework from known generator states.
-See [docs/RESEARCH.md](docs/RESEARCH.md) and the scripts in [tools/probes](tools/probes).
+游戏可执行文件是加壳的，因此没有进行反汇编：算法是通过黑盒方式重建的——从已知生成器状态出发，通过 REFramework 调用游戏自身的函数。请参阅 [docs/RESEARCH.md](docs/RESEARCH.md) 和 [tools/probes](tools/probes) 中的脚本。
 
-## Accuracy
+## 准确性
 
-Validated against recordings from the game (`tests/test_validation.py`):
+已用游戏录制数据验证（`tests/test_validation.py`）：
 
-* 80,000 `createResult` calls from 20,000 random generator states, all four options: 80,000/80,000 identical;
-* 160 calls traced in game, including the inner lottery functions: 160/160 identical;
-* 3 × 458 consecutive rolls exported by the "Qurious Preview and Export as csv" mod: 1,374/1,374 identical;
-* 5 real augments done in game: 5/5 identical.
+* 从 20,000 个随机生成器状态发起的 80,000 次 `createResult` 调用，覆盖全部四个选项：80,000/80,000 完全一致；
+* 在游戏内追踪的 160 次调用，包括内部的抽取函数：160/160 完全一致；
+* 由“Qurious Preview and Export as csv”mod 导出的 3 × 458 次连续炼化：1,374/1,374 完全一致；
+* 游戏中实际进行的 5 次炼化：5/5 完全一致。
 
-Talismans (`tests/test_melding.py`, recordings in `tests/data/melding_samples.json`): the game's own
-melding lottery run with `tools/probes/talisman_trace.lua` from known generator states (about 5,500
-talismans checked during the research, 1,960 kept as test data) plus 6 talismans from real Qurious
-Vigor melds: every talisman identical for all 10 methods, except Qurious Cyclus when its second skill
-falls back to an unsaved generator (about 1 in 100, flagged by the app).
+护石（`tests/test_melding.py`，录制数据在 `tests/data/melding_samples.json`）：从已知生成器状态出发，用 `tools/probes/talisman_trace.lua` 运行游戏自身的鉴定抽取（研究期间检查了约 5,500 个护石，其中 1,960 个保留为测试数据），外加 6 个来自实际 怪异炼金术·霸气 鉴定的护石：全部 10 种方式的每个护石都一致，唯一例外是 怪异炼金术·圆环 的第二技能回退到未保存的生成器时（约百分之一，应用会标记出来）。
 
-Known gap (armor): every recording used armor with augment cost 10. The generator used for costs 12–20
-follows the game's enum layout (`CustomBuildup_01_01` … `CustomBuildup_06_04`) but has not been
-confirmed in game yet.
+已知缺口（防具）：所有录制使用的都是炼化费用为 10 的防具。费用 12–20 所用的生成器遵循游戏的枚举布局（`CustomBuildup_01_01` … `CustomBuildup_06_04`），但尚未在游戏内确认。
 
-## Skills reference
+## 技能参考
 
-The **Weapons** tab is a save-independent reference for all 14 weapon types. Browse the upgrade
-tree, search names, filter element/status and rarity, or show only fully upgraded tree entries.
-The sortable table includes attack, affinity (including chaotic weapons), defense, elements,
-decoration and Rampage slots, sharpness, and forge/upgrade prices. Select a weapon for recipes,
-materials, descriptions, Rampage skills, melodies, phials, shelling, kinsect level, bow charges and
-coatings, or bowgun ammunition/handling as applicable. Values are the base weapon's stats.
-Sharpness displays the selected **Handicraft** level, from Base to Lv5, at the game's shared
-400-unit scale. Changing the selector updates the table and detail bars directly. Bowguns and bows
-have no sharpness bar. **Max slot sharpness bonus** is enabled by default: it reads the weapon's
-Anomaly Slot expansion bonuses from the game and applies the automatic sharpness increase to
-eligible rarity-10 melee weapons. This shifts units from the lowest colors to the highest possible
-color, keeping the gauge length and Handicraft limits intact. Disable it to compare the base bar.
-Paid Sharpness Boost augments are not assumed; attack/element columns remain base values.
-See the [Qurious Crafting measurements](https://kuroyonhon.com/mhrisesb/memo/52.php).
-Weapon data/icons are read from your installation, including Sunbreak;
-the cache rebuilds once to add the reference data. Layouts follow
-[mhrice](https://github.com/wwylele/mhrice/tree/main/src/rsz), like the existing game-data reader.
+**武器** 标签页是不依赖存档的参考，覆盖全部 14 种武器类型。可以浏览强化树、搜索名称、按属性/异常状态和稀有度筛选，或只显示已完全强化的条目。可排序表格包含攻击力、会心率（包括混沌武器）、防御力、属性、装饰品插槽和 百龙插槽、斩味以及锻造/强化价格。选择一把武器可查看配方、素材、说明、百龙技能、旋律、瓶、炮击、猎虫等级、弓的蓄力等级和瓶，或弩的弹药/操作性能（视武器而定）。数值为武器的基础数值。斩味显示所选 **匠** 等级（从 基础 到 Lv5），使用游戏统一的 400 单位刻度。切换选择器会直接更新表格和详情条。弩和弓没有斩味条。**最大槽位斩味加成** 默认启用：它从游戏中读取武器的怪异插槽扩展加成，并对符合条件的稀有度 10 近战武器应用自动斩味提升。这会把刻度从最低的颜色段移向尽可能高的颜色段，同时保持槽长和 Handicraft 上限不变。关闭它可对比基础斩味条。不会假定使用了付费的 Sharpness Boost 炼化；攻击/属性列仍是基础数值。参见 [Qurious Crafting 测量](https://kuroyonhon.com/mhrisesb/memo/52.php)。武器数据和图标从你的安装目录读取（包括 Sunbreak）；缓存会重建一次以加入这些参考数据。数据布局遵循 [mhrice](https://github.com/wwylele/mhrice/tree/main/src/rsz)，与现有的游戏数据读取器相同。
 
-In the Set builder, **Weapon** selects one of the 14 weapon types and **Weapon name** lists
-all matching weapons from your installed game, including Sunbreak. Selecting a weapon uses
-its decoration slots. Choose **None** to use the three manual slot selectors instead.
-Sharing a saved set or the builder's requirements includes the selected weapon's type, name and
-game ID. Import selects that weapon automatically, including across name languages. Older text
-and sets saved before a weapon was selected retain manual slots.
+在 配装器 中，**武器** 用于选择 14 种武器类型之一，**武器名称** 列出你已安装游戏中所有匹配的武器（包括 Sunbreak）。选择武器后使用其装饰品插槽。选择 **无** 则改用三个手动插槽选择器。分享已保存配装或配装器的需求时，会包含所选武器的类型、名称和游戏内 ID。导入会自动选中该武器，即使名称语言不同也一样。在引入武器选择之前保存的旧文本和配装仍保留手动插槽。
 
-Share a skill list with **Export skills** in the Set builder or **Share skills** in My Loadouts.
-In **Saved sets & planner**, each saved set also has **Export skills**, which opens a copyable text
-dialog with its original name, chosen skills and weapon slots. Extra skills and levels from the
-result appear separately as bonuses; importing keeps them as reference rather than search requirements.
-Import preserves that name and suggests it when saving your own search result.
-Paste it into **Import skills** in the Set builder to restore the skill requirements and weapon slots.
-Each player can then search using their own inventory. Import replaces the wanted skills after
-validating every line; it also accepts manual lists such as `Attack Boost Lv7`, one skill per line.
-Sharing includes skill requirements and weapon slots, rather than equipment or save data.
+可以用 配装器 中的 **导出技能** 或 我的配装 中的 **分享技能** 分享技能列表。在 **已保存套装与规划** 中，每个已保存配装也有 **导出技能**，它会打开一个可复制的文本对话框，其中包含其原名称、所选技能和武器插槽。结果中多出的技能和等级会作为加成单独显示；导入时它们只作为参考，而不作为搜索要求。导入会保留该名称，并在你保存自己的搜索结果时建议使用该名称。把它粘贴到 配装器 中的 **导入技能**，即可恢复技能需求和武器插槽。每个玩家随后可以用自己的库存来搜索。导入会先校验每一行再替换目标技能；它也接受手动列表，例如 `Attack Boost Lv7`，每行一个技能。分享只包含技能需求和武器插槽，不包含装备或存档数据。
 
-The **Skills** tab lists every equipment skill, its description and the effect at each level.
-Search by name or effect (for example, attack or affinity). Text follows the selected names language,
-with English as a fallback, and comes from your installed game, including Sunbreak updates.
-This tab works without a hunter save. Existing game-data caches rebuild once to include the descriptions.
-For skills whose game text omits numbers, **Values** callouts add researched bonuses,
-durations and weapon/scroll differences, with a source link on each supplemented card.
-Callouts are available in English and Portuguese; see [coverage and sources](docs/SKILL_VALUES.md).
-The [full 147-skill audit](docs/SKILL_AUDIT.md) lists every reviewed skill. **Missing / partial values**
-shows the references whose numbers still need verification, with the specific gap explained on the card.
-Available jewels appear beside **Max Lv** using the game's slot icons; hover for the jewel name,
-required slot level and skill points granted.
+**技能** 标签页列出每个装备技能、其说明以及每一级的效果。可按名称或效果搜索（例如攻击或会心率）。文本遵循所选的名称语言，并以英文作为回退，内容来自你已安装的游戏（包括 Sunbreak 更新）。该标签页无需猎人存档即可使用。现有的游戏数据缓存会重建一次以包含说明。对于游戏文本没有写出数字的技能，**数值** 补充说明会添加经过研究的加成、持续时间以及武器/卷轴差异，每张补充卡片上都带有来源链接。数值补充现提供英文、葡萄牙文和简体中文；参见[覆盖范围与来源](docs/SKILL_VALUES.md)。[完整的 147 个技能审计](docs/SKILL_AUDIT.md) 列出了每个已复核的技能。**缺失/部分数值** 显示数字仍需验证的参考项，卡片上会说明具体缺口。可用的珠子会以游戏的插槽图标显示在 **最高 Lv** 旁边；悬停可查看珠子名称、所需插槽等级和提供的技能点数。
 
-## Run from source
+## 从源码运行
 
-Needs Python 3.10+ and a [Rust toolchain](https://rustup.rs) (the install builds the engine with
-[maturin](https://www.maturin.rs)):
+需要 Python 3.10+ 和 [Rust 工具链](https://rustup.rs)（安装时会用 [maturin](https://www.maturin.rs) 构建引擎）：
 
 ```bash
 python -m venv .venv
@@ -318,36 +123,26 @@ python -m venv .venv
 .venv/Scripts/python -m qurious_predictor
 ```
 
-After changing the Rust code, run `pip install -e .` again. Without the compiled engine the app falls
-back to the (slower) Python one; `QURIOUS_ENGINE=python` forces it.
+修改 Rust 代码后，需要再次运行 `pip install -e .`。没有编译好的引擎时，应用会回退到（较慢的）Python 实现；设置 `QURIOUS_ENGINE=python` 可强制使用 Python 实现。
 
-Tests: `.venv/Scripts/python -m pytest` and `cargo test --manifest-path native/Cargo.toml`. The Rust
-engine is compared roll by roll, generator state included, with the Python one on synthetic tables;
-with the game (`MHR_GAME_DIR`) also on every armor piece, and with the recordings
-(`MHR_QURIOUS_DATA` = a folder with the probe outputs) on the in-game traces. Tests that need the
-game or the recordings are skipped otherwise.
+测试：`.venv/Scripts/python -m pytest` 和 `cargo test --manifest-path native/Cargo.toml`。Rust 引擎会在合成表上逐次炼化（连同生成器状态）与 Python 实现对比；有游戏时（`MHR_GAME_DIR`）还会覆盖每件防具，有录制数据时（`MHR_QURIOUS_DATA` = 存放探测输出的文件夹）还会对比游戏内追踪记录。缺少游戏或录制数据的测试会被跳过。
 
-Build the executable (also done by GitHub Actions on `v*` tags):
+构建可执行文件（GitHub Actions 也会在 `v*` 标签上执行）：
 
 ```bash
 .venv/Scripts/python scripts/build.py
 ```
 
-## Credits
+## 致谢
 
-* Save decryption and PAK/RSZ readers: mhrise-exporter, which ports
-  [jinghaihan/mhrise-save-converter](https://github.com/jinghaihan/mhrise-save-converter) (MIT) and
-  [wwylele/mhrice](https://github.com/wwylele/mhrice) (MIT/Apache-2.0); icon formats and the skill
-  icon location also come from mhrice.
-* RSZ type layouts: [kvasszn/ree-save-editor](https://github.com/kvasszn/ree-save-editor) and
-  [alphazolam/RE_RSZ](https://github.com/alphazolam/RE_RSZ) (melding tables of the final game version).
-* [REFramework](https://github.com/praydog/REFramework), used for the research probes.
-* The set search, weapon layouts and armor upgrade tables follow mhrise-set-builder (same author).
-* [PyO3](https://pyo3.rs), [maturin](https://www.maturin.rs) and [rayon](https://github.com/rayon-rs/rayon)
-  (MIT/Apache-2.0) for the Rust engine.
-* The "Qurious Preview and Export as csv" REFramework mod (Nexus Mods), used as ground truth.
+* 存档解密以及 PAK/RSZ 读取器：mhrise-exporter，它移植了 [jinghaihan/mhrise-save-converter](https://github.com/jinghaihan/mhrise-save-converter)（MIT）和 [wwylele/mhrice](https://github.com/wwylele/mhrice)（MIT/Apache-2.0）；图标格式和技能图标位置同样来自 mhrice。
+* RSZ 类型布局：[kvasszn/ree-save-editor](https://github.com/kvasszn/ree-save-editor) 和 [alphazolam/RE_RSZ](https://github.com/alphazolam/RE_RSZ)（最终游戏版本的鉴定表）。
+* [REFramework](https://github.com/praydog/REFramework)，用于研究探测。
+* 配装搜索、武器数据布局和防具强化表遵循 mhrise-set-builder（同一作者）。
+* Rust 引擎使用的 [PyO3](https://pyo3.rs)、[maturin](https://www.maturin.rs) 和 [rayon](https://github.com/rayon-rs/rayon)（MIT/Apache-2.0）。
+* “Qurious Preview and Export as csv”REFramework mod（Nexus Mods），用作基准真值。
+* 简体中文界面、文档与技能数值补充翻译及多语言框架：本汉化版新增，基于上游 v0.27.7。
 
-## License
+## 许可协议
 
-MIT, see [LICENSE](LICENSE). Monster Hunter Rise © CAPCOM. This is an unofficial fan tool; no game
-data is distributed, everything is read from your own install.
+MIT，参见 [LICENSE](LICENSE)。原始项目版权归 mhrise-qurious-predictor 作者与贡献者所有；本汉化版的修改与翻译同样以 MIT 许可证发布，再分发时请保留 [LICENSE](LICENSE) 及其中全部版权声明。Monster Hunter Rise © CAPCOM。这是一个非官方的同人工具；不分发任何游戏数据，所有内容都从你自己的安装目录读取。

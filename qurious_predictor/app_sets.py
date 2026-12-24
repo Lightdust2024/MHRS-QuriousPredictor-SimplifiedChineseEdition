@@ -24,6 +24,34 @@ EXPORTS = {
     "everything": ("Everything", ["json"]),
 }
 FILE_NAMES = {("talismans", "wikidb"): "ExportedTalismans.txt", ("qurious", "wikidb"): "ExportedQuriousArmors.txt"}
+# Machine identifiers of the progress phases sent to the page; the page shows their translations.
+PHASES = {
+    "simulating": "Simulating augments",
+    "reading-plan": "Reading the saved sets' plan",
+    "searching-planned": "Searching with the saved sets' pieces",
+    "searching": "Searching",
+    "checking": "Checking the saved sets",
+    "planning": "Planning",
+}
+def _t(obj, key: str, **values) -> str:
+    """Message in the interface language; English when the caller has no translation method."""
+    translate = getattr(obj, "_tr", None)
+    if translate is not None:
+        return translate(key, **values)
+    for name, value in values.items():
+        key = key.replace("{" + name + "}", str(value))
+    return key
+
+
+SHARE_PATTERNS = [
+    (r"^Skill #(\d+): level must be between 1 and (\d+)\.$", "Skill #{sid}: level must be between 1 and {maximum}."),
+    (r"^Unknown skill #(\d+)\.$", "Unknown skill #{sid}."),
+    (r"^Line (\d+): invalid or duplicate weapon details\.$", "Line {line}: invalid or duplicate weapon details."),
+    (r"^Line \d+: use weapon .*$", "Line {line}: use weapon 4 2 0 (three slot levels, 0–4)."),
+    (r"^Line \d+: use skill .*$", "Line {line}: use skill Attack Boost = 7 or Attack Boost Lv7."),
+    (r"^Line (\d+): unknown skill '(.*)'\.$", "Line {line}: unknown skill '{name}'."),
+    (r"^Line (\d+): duplicate skill '(.*)'\.$", "Line {line}: duplicate skill '{name}'."),
+]
 
 
 def _rolls(v) -> int:
@@ -54,19 +82,38 @@ class SetsMixin:
     box_weapons, _lock, _name, _skill, _talisman_scorer."""
 
     # ---- shared ------------------------------------------------------------------------------------
+    def _type_name(self, value: int) -> str:
+        return _t(self, engine.TYPE_NAMES[value])
+
+    def _method_name(self, method: int) -> str:
+        return _t(self, melding.METHODS[method])
+
+    def _share_error(self, error: Exception) -> str:
+        """A skill sharing error message in the interface language."""
+        import re
+
+        message = str(error)
+        for pattern, template in SHARE_PATTERNS:
+            match = re.match(pattern, message)
+            if match:
+                names = [int(x) if x.isdigit() else x for x in match.groups()]
+                fields = [key for key in ("sid", "maximum", "line", "name")[:len(names)]]
+                return _t(self, template, **dict(zip(fields, names)))
+        return _t(self, message)
+
     def skills_export(self, skills, weapon, weapon_id=None):
         from .skill_share import export_skills
         try:
             return {"text": export_skills(self.data, skills, weapon, weapon_id=weapon_id)}
         except (ValueError, KeyError, TypeError) as error:
-            return {"error": str(error)}
+            return {"error": self._share_error(error)}
 
     def skills_import(self, text):
         from .skill_share import import_skills
         try:
             return import_skills(self.data, text)
         except (ValueError, KeyError, TypeError) as error:
-            return {"error": str(error)}
+            return {"error": self._share_error(error)}
 
     def _builder(self) -> builder.Builder:
         if getattr(self, "_builder_obj", None) is None or self._builder_obj.data is not self.data:
@@ -84,7 +131,7 @@ class SetsMixin:
     def builder_info(self):
         """Skills with the decoration level that gives them, owned decorations, loadouts."""
         if not self.data:
-            return {"error": "Game data not loaded."}
+            return {"error": _t(self, "Game data not loaded.")}
         deco_lv = {}
         for d in self.data["decorations"]:
             deco_lv[d["skill"]] = min(deco_lv.get(d["skill"], 9), d["level"])
@@ -93,7 +140,7 @@ class SetsMixin:
         armors = sorted(({"id": aid, "name": self._name(a["names"]), "part": a["part"], "rarity": a["rare"] + 1}
                          for aid, a in self.data["all_armors"].items() if a["names"]), key=lambda a: (-a["rarity"], a["name"]))
         from .weapon_catalog import catalog as weapon_catalog
-        return {"skills": skills, "armors": armors, **weapon_catalog(self.data, self._name),
+        return {"skills": skills, "armors": armors, **weapon_catalog(self.data, self._name, self._tr),
                 "loadouts": [{"key": i, "name": l.name} for i, l in enumerate(self.loadout_list)],
                 "decorations": sum(self.owned_decos.values()), "maxRolls": MAX_ROLLS}
 
@@ -142,13 +189,13 @@ class SetsMixin:
                    "def": info["defense"], "res": r,
                    "skills": [dict(self._skill(s), level=l) for s, l in info["skills"]]}
             if info["kind"] == "roll":
-                row["roll"] = {"type": info["type"], "typeName": engine.TYPE_NAMES[info["type"]], "n": info["n"],
+                row["roll"] = {"type": info["type"], "typeName": self._type_name(info["type"]), "n": info["n"],
                                "cost": info["cost"], "seq": info["seq"], "after": info.get("after", 0), "pos": info.get("pos", info["n"]),
                                "inPlan": bool(info.get("inPlan")),
                                "instead": self._armor_name(info["instead"]) if info.get("instead") else None,
                                "insteadId": info.get("instead")}
             if info["kind"] == "planned":
-                row["planned"] = {"type": info["type"], "typeName": engine.TYPE_NAMES[info["type"]], "n": info["n"],
+                row["planned"] = {"type": info["type"], "typeName": self._type_name(info["type"]), "n": info["n"],
                                   "cost": info["cost"], "sets": info["sets"]}
             if info["kind"] in ("roll", "planned") or info.get("augmented"):
                 row["qurious"] = self._qurious(info)
@@ -159,11 +206,11 @@ class SetsMixin:
             slots[6] = [{"lv": lv, "deco": None} for lv in t["slots"] if lv]
             tal = {"kind": t["kind"], "skills": [dict(self._skill(s), level=l) for s, l in t["skills"]]}
             if t["kind"] == "roll":
-                tal.update(method=t["method"], methodName=melding.METHODS[t["method"]], n=t["n"],
+                tal.update(method=t["method"], methodName=self._method_name(t["method"]), n=t["n"],
                            target=t["target"], targetName=self._skill(t["target"])["name"] if t["target"] else None,
                            unsure=t["unsure"], after=t.get("after", 0), inPlan=bool(t.get("inPlan")), pos=t.get("pos", t["n"]))
             if t["kind"] == "planned":
-                tal.update(method=t["method"], methodName=melding.METHODS[t["method"]], n=t["n"], sets=t["sets"],
+                tal.update(method=t["method"], methodName=self._method_name(t["method"]), n=t["n"], sets=t["sets"],
                            target=t["target"], targetName=self._skill(t["target"])["name"] if t["target"] else None)
         for owner, k, did, extra in f.decos:
             if k < len(slots[owner]):
@@ -206,54 +253,69 @@ class SetsMixin:
         steps = []
         for p in f.pieces:
             if p and p["kind"] == "game" and not p.get("owned"):
-                steps.append(f"Craft {self._armor_name(p['id'])}.")
+                steps.append(_t(self, "Craft {armor}.", armor=self._armor_name(p["id"])))
         planned = sorted({s for p in [*f.pieces, f.talisman] if p and p["kind"] == "planned" for s in p["sets"]})
         if planned:
-            steps.append(f"Pieces planned by the saved set{'s' if len(planned) > 1 else ''} {', '.join(planned)}: "
-                         "make them as Saved sets & planner says.")
+            owner = "set" if len(planned) == 1 else "sets"
+            steps.append(_t(self, f"Pieces planned by the saved {owner} {{sets}}: make them as Saved sets & planner says.",
+                                  sets=", ".join(planned)))
         groups = {}
         for p in f.pieces:
             if p and p["kind"] == "roll":
                 if not p.get("owned"):
-                    steps.append(f"Craft {self._armor_name(p['id'])} (a fresh copy, without augments).")
+                    steps.append(_t(self, "Craft {armor} (a fresh copy, without augments).",
+                                          armor=self._armor_name(p["id"])))
                 if p.get("inPlan"):
-                    steps.append(f"{engine.TYPE_NAMES[p['type']]} on cost {p['cost']} armor, while following the saved "
-                                 f"sets' plan (Saved sets & planner): its augment #{p['n']}, which the plan spends on "
-                                 f"{self._armor_name(p['instead'])}, goes on {self._armor_name(p['id'])} instead: keep it. "
-                                 f"The generator ends at the same place, so the rest of the plan stays the same.")
+                    steps.append(_t(self,
+                        "{type} on cost {cost} armor, while following the saved sets' plan (Saved sets & planner): its "
+                        "augment #{n}, which the plan spends on {instead}, goes on {armor} instead: keep it. The "
+                        "generator ends at the same place, so the rest of the plan stays the same.",
+                        type=self._type_name(p["type"]), cost=p["cost"], n=p["n"],
+                        instead=self._armor_name(p["instead"]), armor=self._armor_name(p["id"])))
                 else:
                     groups.setdefault(p["seq"], []).append(p)
         for seq, ps in groups.items():
             ps.sort(key=lambda p: p["n"])
             top = ps[-1]["n"]
             after = ps[0].get("after", 0)
-            fresh = " (each on a copy without augments)" if any(p.get("augmented") or p.get("owned") for p in ps) else ""
+            fresh = _t(self, " (each on a copy without augments)") if any(
+                p.get("augmented") or p.get("owned") for p in ps) else ""
             done, parts = 0, []
             for p in ps:
                 k = p["n"] - done
-                parts.append(f"{'augment' if not done else 'then'} {self._armor_name(p['id'])} {k} time{'s' if k > 1 else ''}"
-                             f" and keep the last (#{p['n']})")
+                key = "augment {armor} ×{count} and keep the last (#{n})" if not done else \
+                    "then {armor} ×{count} and keep the last (#{n})"
+                parts.append(_t(self, key, armor=self._armor_name(p["id"]), count=k, n=p["n"]))
                 done = p["n"]
-            first = (f"first finish the saved sets' plan on this sequence ({after:,} augments, Saved sets & planner), "
-                     f"then " if after else "")
-            steps.append(f"{engine.TYPE_NAMES[ps[0]['type']]} on cost {ps[0]['cost']} armor, {top} augment{'s' if top > 1 else ''} "
-                         f"in this order{fresh}: {first}{'; '.join(parts)}. Augmenting another piece in between can change "
-                         f"what comes next.")
+            first = (_t(self, "first finish the saved sets' plan on this sequence ({after} augments, Saved sets & "
+                              "planner), then ", after=f"{after:,}") if after else "")
+            steps.append(_t(self,
+                "{type} on cost {cost} armor, {top} augments in this order{fresh}: {first}{parts}. Augmenting another "
+                "piece in between can change what comes next.",
+                type=self._type_name(ps[0]["type"]), cost=ps[0]["cost"], top=top, fresh=fresh, first=first,
+                parts="; ".join(parts)))
         t = f.talisman
         if t and t["kind"] == "roll":
-            pick = f", picking {self._skill(t['target'])['name']}" if t["target"] else ""
+            pick = _t(self, ", picking {skill}", skill=self._skill(t["target"])["name"]) if t["target"] else ""
+            method = self._method_name(t["method"])
             if t.get("inPlan"):
-                steps.append(f"{melding.METHODS[t['method']]}{pick}: talisman #{t['n']} of the saved sets' plan (one it "
-                             f"melds on the way): keep it.")
+                steps.append(_t(self,
+                    "{method}{pick}: talisman #{n} of the saved sets' plan (one it melds on the way): keep it.",
+                    method=method, pick=pick, n=t["n"]))
             else:
                 after = t.get("after", 0)
-                first = (f"after the saved sets' plan on this melding sequence ({after:,} talismans), " if after else "")
-                steps.append(f"{melding.METHODS[t['method']]}{pick}: {first}talisman #{t['n']} "
-                             f"({t['n'] - 1} talisman{'s' if t['n'] != 2 else ''} of this method before it, any materials)."
-                             + (" Its second skill may differ: Cyclus re-picks it with a generator the save does not keep."
-                                if t["unsure"] else ""))
+                first = (_t(self, "after the saved sets' plan on this melding sequence ({after} talismans), ",
+                                  after=f"{after:,}") if after else "")
+                text = _t(self,
+                    "{method}{pick}: {first}talisman #{n} ({before} talismans of this method before it, any materials).",
+                    method=method, pick=pick, first=first, n=t["n"], before=t["n"] - 1)
+                if t["unsure"]:
+                    text += _t(self, " Its second skill may differ: Cyclus re-picks it with a generator the save does "
+                                     "not keep.")
+                steps.append(text)
         if any(p and p["kind"] == "roll" for p in f.pieces) or (t and t["kind"] == "roll"):
-            steps.append("Rolls are counted from the save as it is now; after each step, save in game and press Reload save.")
+            steps.append(_t(self, "Rolls are counted from the save as it is now; after each step, save in game and "
+                                  "press Reload save."))
         return steps
 
     # ---- progress and stop (called while a search runs: no lock) --------------------------------------
@@ -270,7 +332,9 @@ class SetsMixin:
         if not pr:
             return {"phase": None}
         rolls, nodes, budget, stop = builder.native().search_progress()
-        return {"phase": pr.get("phase"), "rolls": rolls, "rollsTotal": pr.get("rollsTotal", 0), "nodes": nodes,
+        phase = pr.get("phase")
+        return {"phase": phase, "phaseLabel": _t(self, PHASES.get(phase, phase)) if phase else None,
+                "rolls": rolls, "rollsTotal": pr.get("rollsTotal", 0), "nodes": nodes,
                 "budget": budget, "stopping": stop, "seconds": round(time.time() - pr["t0"], 1)}
 
     def search_stop(self):
@@ -328,10 +392,10 @@ class SetsMixin:
         first; equal rolls: the best defense or score)."""
         with self._lock:
             if not self.data:
-                return {"error": "Game data not loaded."}
+                return {"error": _t(self, "Game data not loaded.")}
             if not p.get("skills"):
-                return {"error": "Add at least one skill."}
-            self._search_begin("Simulating augments")
+                return {"error": _t(self, "Add at least one skill.")}
+            self._search_begin("simulating")
             limit = max(1, min(MAX_RESULTS, int(p.get("limit") or 20)))
             o = self._options(p, value="score" if p.get("sortBy") == "score" else "defense", cost_first=True,
                               limit=limit + 5, seconds=max(1.0, float(p.get("seconds") or 30)))
@@ -342,26 +406,26 @@ class SetsMixin:
             planned = []
             try:
                 if p.get("planned", True) and self.saved_sets() and self.generators:
-                    self._search_phase("Reading the saved sets' plan")
+                    self._search_phase("reading-plan")
                     planned, o.plan = self._planned_pieces()
                     o.planned = planned
                 extra, c2 = [], {"complete": True}
                 if planned and not self._stopped():
                     # the same search with the saved sets' pieces and no new rolls (fast, so first: a stop
                     # later keeps them); listed after the sets that need nothing, before the ones with new rolls
-                    self._search_phase("Searching with the saved sets' pieces", rollsTotal=0)
+                    self._search_phase("searching-planned", rollsTotal=0)
                     po = builder.Options(**{**o.__dict__, "qurious_rolls": 0, "talisman_rolls": 0,
                                             "max_cost": 0, "seconds": max(1.0, o.seconds / 3)})
                     extra, c2 = self._builder().search(po, armors, talismans, None, self.owned_decos)
                     extra = [f for f in extra if any(x and x["kind"] == "planned" for x in [*f.pieces, f.talisman])]
                     for f in extra:
                         f.tier = "planned"
-                self._search_phase("Simulating augments", rollsTotal=o.qurious_rolls if gens else 0)
+                self._search_phase("simulating", rollsTotal=o.qurious_rolls if gens else 0)
                 found, counts = self._builder().search(o, armors, talismans, gens, self.owned_decos,
-                                                       on_search=lambda: self._search_phase("Searching"))
+                                                       on_search=lambda: self._search_phase("searching"))
                 counts["complete"] = counts["complete"] and c2["complete"]
             except Exception as e:
-                return {"error": f"Search failed: {e}"}
+                return {"error": _t(self, "Search failed: {error}", error=e)}
             finally:
                 stopped = self._stopped()
                 self._progress = None
@@ -417,7 +481,7 @@ class SetsMixin:
         """A loadout as it is in the save: pieces, decorations, skills and score."""
         with self._lock:
             if not self.loadout_list:
-                return {"error": "No equipment found in the save."}
+                return {"error": _t(self, "No equipment found in the save.")}
             L, armor, tal = self._loadout_items(key)
             weapon = self._weapon_slots(L)
             w = next((w for w in self.box_weapons if w.index == L.weapon), None)
@@ -469,17 +533,17 @@ class SetsMixin:
         rolls and is worth more), keeping the wanted skills."""
         with self._lock:
             if not self.loadout_list:
-                return {"error": "No equipment found in the save."}
+                return {"error": _t(self, "No equipment found in the save.")}
             L, armor, tal = self._loadout_items(p.get("loadout") or 0)
             o = self._options({**p, "ownedArmor": True, "ownedTalismans": True,
                                "quriousOwnedOnly": not p.get("gameArmor", False)},
                               value="score", cost_first=False, limit=6, seconds=float(p.get("seconds") or 12))
             o.game_armor = bool(p.get("gameArmor", False))
             o.owned_decos = bool(p.get("ownedDecos", True))
-            self._search_begin("Reading the saved sets' plan")
+            self._search_begin("reading-plan")
             if p.get("planned", True) and self.saved_sets():
                 o.planned, o.plan = self._planned_pieces()
-            self._search_phase("Searching")
+            self._search_phase("searching")
             weapon = o.weapon
             current = self._current_row(L, armor, tal, weapon, p.get("preset"))
             self._weapon = weapon
@@ -489,7 +553,7 @@ class SetsMixin:
                 front, counts = self._builder().best_and_improve(
                     o, (armor, tal), armors, talismans, self.generators, self.owned_decos)
             except Exception as e:
-                return {"error": f"Optimization failed: {e}"}
+                return {"error": _t(self, "Optimization failed: {error}", error=e)}
             finally:
                 self._progress = None
             rows = [self._set_row(f, o.reqs, current["score"]) for f in front]
@@ -512,7 +576,7 @@ class SetsMixin:
         from .skill_share import export_skills
         entry = next((entry for entry in self.saved_sets() if entry["id"] == sid), None)
         if entry is None:
-            return {"error": "Saved set not found."}
+            return {"error": _t(self, "Saved set not found.")}
         query, row = entry.get("query") or {}, entry.get("set") or {}
         skills = query.get("skills") or [{"id": skill["id"], "level": skill["wanted"]}
                                          for skill in row.get("skills", []) if skill.get("wanted")]
@@ -527,7 +591,7 @@ class SetsMixin:
         try:
             text = export_skills(self.data, skills, weapon, bonuses, weapon_id=query.get("weaponId"))
         except (ValueError, KeyError, TypeError) as error:
-            return {"error": str(error)}
+            return {"error": self._share_error(error)}
         name = entry["name"]
         comment = " ".join(name.splitlines())
         return {"text": f"# Set: {comment}\n{text}\n"}
@@ -546,8 +610,8 @@ class SetsMixin:
         result with the set; sets already checked against this save are not checked again."""
         with self._lock:
             if not self.generators:
-                return {"error": "Select a hunter first."}
-            self._search_begin("Checking the saved sets")
+                return {"error": _t(self, "Select a hunter first.")}
+            self._search_begin("checking")
             try:
                 return {"sets": self._check_sets(force)}
             finally:
@@ -570,7 +634,7 @@ class SetsMixin:
                 except planner.Stopped:
                     raise
                 except Exception as e:
-                    x["check"] = {"error": str(e), "state": state}
+                    x["check"] = {"error": _t(self, "Cannot check the set: {error}", error=e), "state": state}
                 changed = True
             # a set saved with pieces inside or after the saved sets' roadmap (augments spent on another
             # set's piece before them) needs that roadmap: when the set alone needs more, count along it
@@ -596,7 +660,8 @@ class SetsMixin:
         """Keep a Set builder result (with the rolls it needs) for the planner."""
         sets = list(self.saved_sets())
         sid = max((x["id"] for x in sets), default=0) + 1
-        sets.append({"id": sid, "name": (name or "").strip() or f"Set {sid}", "created": time.strftime("%Y-%m-%d %H:%M"),
+        sets.append({"id": sid, "name": (name or "").strip() or _t(self, "Set {n}", n=sid),
+                     "created": time.strftime("%Y-%m-%d %H:%M"),
                      "query": query or {}, "set": row, "targets": planner.targets_of(row)})
         self.save_settings({"savedSets": sets})
         return {"sets": sets, "id": sid}
@@ -615,18 +680,18 @@ class SetsMixin:
         """Roadmap of the rolls the chosen saved sets need, from the save as it is now, and its cost."""
         with self._lock:
             if not self.generators:
-                return {"error": "Select a hunter first."}
+                return {"error": _t(self, "Select a hunter first.")}
             sets = [x for x in self.saved_sets() if x["id"] in set(ids)]
             if not sets:
-                return {"error": "Choose at least one saved set."}
+                return {"error": _t(self, "Choose at least one saved set.")}
             t0 = time.time()
-            self._search_begin("Planning")
+            self._search_begin("planning")
             try:
                 plan = planner.Planner(self.data, self.melding).plan(sets, self.generators, self.box[0], self.box[1])
             except planner.Stopped:
-                return {"error": "Stopped."}
+                return {"error": _t(self, "Stopped.")}
             except Exception as e:
-                return {"error": f"Planning failed: {e}"}
+                return {"error": _t(self, "Planning failed: {error}", error=e)}
             finally:
                 self._progress = None
             view = self._plan_view(plan, time.time() - t0)
@@ -664,12 +729,13 @@ class SetsMixin:
         pending = [q for q in plan["armor"] if not all(planner.Planner.is_rolled(st, rolled) for st in q["steps"])]
         if (any(any(engine.seed_index(st["cost"], st["type"]) != q["seed"] for st in q["steps"]) for q in pending)
                 or len({q["seed"] for q in pending}) != len(pending)):
-            return {"plan": None, "error": "This plan used an incorrect armor sequence mapping. Press Make plan to recalculate from your save."}
+            return {"plan": None, "error": _t(self, "This plan used an incorrect armor sequence mapping. Press Make "
+                                                    "plan to recalculate from your save.")}
         try:
             planner.Planner(self.data, self.melding).progress(plan, self.generators, self.box[0], self.box[1],
                                                               last.get("picks"))
         except Exception as e:
-            return {"plan": None, "error": f"Cannot check the plan: {e}"}
+            return {"plan": None, "error": _t(self, "Cannot check the plan: {error}", error=e)}
         used = set()
         for q in plan["armor"]:
             for st in q["steps"]:
@@ -711,6 +777,13 @@ class SetsMixin:
         plan["stale"] = (sorted(last["ids"]) != sel
                          or len(sets) != len(last["ids"]) or self._plan_sig(sets) != last["sig"])
         plan["madeAt"] = last.get("when")
+        for q in plan["armor"]:
+            q["typeName"] = _t(self, q.get("typeName") or "")
+        for g in plan["talismans"]:
+            g["methodName"] = _t(self, g.get("methodName") or "")
+        for d in plan["done"]:
+            if d.get("talisman"):
+                d["name"] = _t(self, "Talisman")
         return {"plan": plan}
 
     def plan_burn_pick(self, seed, at, armor_id=None):
@@ -719,7 +792,7 @@ class SetsMixin:
         with self._lock:
             last = self.settings.get("lastPlan")
             if not last:
-                return {"error": "Make a plan first."}
+                return {"error": _t(self, "Make a plan first.")}
             picks = dict(last.get("picks") or {})
             key = f"{int(seed)}:{int(at)}"
             if armor_id is None:
@@ -766,7 +839,7 @@ class SetsMixin:
 
     # ---- export ------------------------------------------------------------------------------------
     def export_kinds(self):
-        return [{"kind": k, "label": v[0], "formats": v[1]} for k, v in EXPORTS.items()]
+        return [{"kind": k, "label": _t(self, v[0]), "formats": v[1]} for k, v in EXPORTS.items()]
 
     def _names(self) -> Names:
         tables = {"skills": self.data["skills"], "armors": self.data["armors"]}
@@ -776,13 +849,13 @@ class SetsMixin:
         """The box (or part of it) as text: wiki-db import lines (like MHRiseExporter), CSV or JSON."""
         with self._lock:
             if self.save_file is None:
-                return {"error": "Select a hunter first."}
+                return {"error": _t(self, "Select a hunter first.")}
             if kind not in EXPORTS or fmt not in EXPORTS[kind][1]:
-                return {"error": "This export is not available in that format."}
+                return {"error": _t(self, "This export is not available in that format.")}
             try:
                 text, count = self._export(kind, fmt)
             except Exception as e:
-                return {"error": f"Export failed: {e}"}
+                return {"error": _t(self, "Export failed: {error}", error=e)}
             ext = {"wikidb": "txt", "csv": "csv", "json": "json"}[fmt]
             name = FILE_NAMES.get((kind, fmt), f"MHRise_{kind}.{ext}")
             return {"text": text, "count": count, "fileName": name}

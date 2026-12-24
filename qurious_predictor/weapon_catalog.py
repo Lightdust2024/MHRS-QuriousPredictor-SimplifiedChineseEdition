@@ -6,8 +6,18 @@ WEAPON_TYPES = ("Great Sword", "Sword & Shield", "Hammer", "Lance", "Long Sword"
                 "Light Bowgun", "Heavy Bowgun", "Bow")
 
 
-def catalog(data, name):
-    return {"weaponTypes": [{"id": i, "name": label} for i, label in enumerate(WEAPON_TYPES)],
+def _wtr(tr, key, **values):
+    """Weapon-reference label in the interface language (``weapon:`` keys avoid clashes with UI text)."""
+    if tr is not None:
+        prefixed = "weapon:" + key
+        text = tr(prefixed, **values)
+        if text != prefixed:
+            return text
+    return key.format(**values) if values else key
+
+
+def catalog(data, name, tr=None):
+    return {"weaponTypes": [{"id": i, "name": _wtr(tr, label)} for i, label in enumerate(WEAPON_TYPES)],
             "weapons": sorted([{"id": str(wid), "name": name(weapon["names"]), "type": weapon["type"],
                                 "rarity": weapon["rare"], "slots": list(weapon["slots"])}
                                for wid, weapon in data.get("weapons", {}).items()],
@@ -23,10 +33,12 @@ AMMO_NAMES = ("None", "Normal 1", "Normal 2", "Normal 3", "Pierce 1", "Pierce 2"
               "Thunder", "Piercing Thunder", "Dragon", "Piercing Dragon", "Slicing", "Wyvern", "Tranq")
 
 
-def reference(data, name):
+def reference(data, name, tr=None):
     """Full weapon reference, independent of the hunter's inventory or save."""
     from .weapon_details import sharpness_levels
     from .skill_catalog import message_text
+    def wt(key, **values):
+        return _wtr(tr, key, **values)
     messages = data.get("weapon_messages", {})
     def msg(tag):
         return name(messages[tag]) if tag in messages else tag
@@ -45,42 +57,46 @@ def reference(data, name):
         p = w.get("special", {})
         attrs = []
         if "_GunLanceFireType" in p:
-            attrs.append(["Shelling", f"{('Normal', 'Long', 'Wide')[p['_GunLanceFireType']]} Lv{p['_GunLanceFireLv'] + 1}"])
+            kind = wt(("Normal", "Long", "Wide")[p["_GunLanceFireType"]])
+            attrs.append([wt("Shelling"), f"{kind} Lv{p['_GunLanceFireLv'] + 1}"])
         if "_SlashAxeBottleType" in p:
-            phial = {1: "Element", 2: "Power", 3: "Poison", 4: "Paralysis", 7: "Exhaust", 8: "Dragon"}.get(p["_SlashAxeBottleType"], "Unknown")
-            attrs.append(["Phial", f"{phial} {p['_SlashAxeBottleElementVal'] or ''}".strip()])
+            phial = wt("phial:" + {1: "Element", 2: "Power", 3: "Poison", 4: "Paralysis", 7: "Exhaust", 8: "Dragon"}.get(
+                p["_SlashAxeBottleType"], "Unknown"))
+            attrs.append([wt("Phial"), f"{phial} {p['_SlashAxeBottleElementVal'] or ''}".strip()])
         if "_ChargeAxeBottleType" in p:
-            attrs.append(["Phial", {1: "Element", 2: "Impact"}.get(p["_ChargeAxeBottleType"], "Unknown")])
+            attrs.append([wt("Phial"), wt("phial:" + {1: "Element", 2: "Impact"}.get(p["_ChargeAxeBottleType"], "Unknown"))])
         if "_InsectGlaiveInsectLv" in p:
-            attrs.append(["Kinsect level", str(p["_InsectGlaiveInsectLv"] + 1)])
+            attrs.append([wt("Kinsect level"), str(p["_InsectGlaiveInsectLv"] + 1)])
         if "_HornMelodyTypeList" in p:
-            attrs.extend(["Melody", msg(f"Horn_UniqueParam_{mid:03}_Name")] for mid in p["_HornMelodyTypeList"])
+            attrs.extend([wt("Melody"), msg(f"Horn_UniqueParam_{mid:03}_Name")] for mid in p["_HornMelodyTypeList"])
         ammo = []
         if "_BulletEquipFlagList" in p:
-            attrs.extend([["Deviation", ("None", "L Mild", "L Severe", "R Mild", "R Severe", "LR Mild", "LR Severe")[p["_Fluctuation"]]],
-                          ["Reload (base)", str(p["_Reload"])], ["Recoil (base)", str(p["_Recoil"])],
-                          ["Cluster trajectory", ("Arc shot", "Level shot")[p["_KakusanType"]]]])
+            attrs.extend([[wt("Deviation"), wt(("None", "L Mild", "L Severe", "R Mild", "R Severe", "LR Mild", "LR Severe")[p["_Fluctuation"]])],
+                          [wt("Reload (base)"), str(p["_Reload"])], [wt("Recoil (base)"), str(p["_Recoil"])],
+                          [wt("Cluster trajectory"), wt(("Arc shot", "Level shot")[p["_KakusanType"]])]])
             if "_HeavyBowgunUniqueBulletType" in p:
-                attrs.append(["Special ammo", ("Wyvernsnipe", "Wyvernheart")[p["_HeavyBowgunUniqueBulletType"]]])
+                attrs.append([wt("Special ammo"), wt(("Wyvernsnipe", "Wyvernheart")[p["_HeavyBowgunUniqueBulletType"]])])
             else:
-                attrs.append(["Special ammo", "Wyvernblast"])
+                attrs.append([wt("Special ammo"), wt("Wyvernblast")])
             flags = {1: "Moving shot", 2: "Moving shot / reload", 3: "Moving shot / auto reload",
                      4: "Moving reload", 5: "Moving reload / auto reload", 6: "Auto reload", 7: "Moving shot / reload / auto reload"}
             for i, equipped in enumerate(p["_BulletEquipFlagList"]):
                 if not equipped or i == 0 or i >= len(AMMO_NAMES):
                     continue
-                ammo.append({"name": AMMO_NAMES[i], "capacity": p["_BulletNumList"][i],
-                             "behavior": flags.get(p["_BulletTypeList"][i], "Stationary"),
+                ammo.append({"name": wt("ammo:" + AMMO_NAMES[i]), "capacity": p["_BulletNumList"][i],
+                             "behavior": wt(flags.get(p["_BulletTypeList"][i], "Stationary")),
                              "rapid": i in p.get("_RapidShotList", [])})
         if "_BowChargeTypeList" in p:
             for i, charge in enumerate(p["_BowChargeTypeList"]):
-                shot = "None" if not charge else f"{('Rapid', 'Spread', 'Pierce')[(charge - 1) // 5]} Lv{(charge - 1) % 5 + 1}"
-                attrs.append([f"Charge {i + 1}", shot + (" (Bow Charge Plus)" if i > p["_BowDefaultChargeLvLimit"] else "")])
-            attrs.append(["Arc shot", ("Recovery", "Affinity", "Brace")[p["_BowCurveType"]]])
+                shot = wt("None") if not charge else f"{wt(('Rapid', 'Spread', 'Pierce')[(charge - 1) // 5])} Lv{(charge - 1) % 5 + 1}"
+                attrs.append([wt("Charge {n}", n=i + 1), shot + (wt(" (Bow Charge Plus)") if i > p["_BowDefaultChargeLvLimit"] else "")])
+            attrs.append([wt("Arc shot"), wt(("Recovery", "Affinity", "Brace")[p["_BowCurveType"]])])
             coating_names = ("Close-range", "Power", "Poison", "Paralysis", "Sleep", "Blast", "Exhaust")
             boosted = {1: 0, 2: 2, 3: 3, 4: 4}
             enhanced = {boosted[value] for value in p["_BowBottlePowerUpTypeList"] if value in boosted}
-            attrs.append(["Coatings", ", ".join(coating_names[i] + (" (enhanced)" if i in enhanced else "") for i, flag in enumerate(p["_BowBottleEquipFlagList"]) if flag and i < len(coating_names))])
+            attrs.append([wt("Coatings"), ", ".join(wt("coating:" + coating_names[i]) + (wt(" (enhanced)") if i in enhanced else "")
+                                                   for i, flag in enumerate(p["_BowBottleEquipFlagList"])
+                                                   if flag and i < len(coating_names))])
         row = {key: w.get(key) for key in ("attack", "affinity", "chaosAffinity", "defense", "element", "elementValue", "element2", "elementValue2", "buyPrice", "rampageSlots", "progress")}
         row.update(id=str(wid), name=name(w["names"]), type=w["type"], rarity=w["rare"], slots=w["slots"],
                    parent=w.get("parent"), children=w.get("children", []), hasTree="children" in w,
@@ -94,5 +110,6 @@ def reference(data, name):
         # Keep formatted game strings out of the DOM; the frontend escapes all labels.
         row["name"] = message_text({"en": row["name"]}, "en")
         rows.append(row)
-    return {"types": [{"id": i, "name": label} for i, label in enumerate(WEAPON_TYPES)],
-            "elements": list(ELEMENTS), "weapons": sorted(rows, key=lambda row: (row["type"], row["sort"], row["name"]))}
+    return {"types": [{"id": i, "name": _wtr(tr, label)} for i, label in enumerate(WEAPON_TYPES)],
+            "elements": [_wtr(tr, element) for element in ELEMENTS],
+            "weapons": sorted(rows, key=lambda row: (row["type"], row["sort"], row["name"]))}

@@ -1,61 +1,34 @@
-# How the qurious augment roll was reconstructed
+# 怪异炼化结果是如何重建的
 
-The game executable is packed, so its code was not disassembled. Everything here comes from
-black-box observation through REFramework scripts (`tools/probes` in mhrise-set-builder):
-calling the game's own functions from known generator states and comparing inputs and outputs.
+游戏可执行文件是加壳的，因此没有对其代码进行反汇编。这里的一切都来自通过 REFramework 脚本（mhrise-set-builder 中的 `tools/probes`）进行的黑盒观察：从已知生成器状态出发调用游戏自身的函数，并比较输入与输出。
 
-## Random generator (`via.Random`)
+## 随机生成器（`via.Random`）
 
-* State: 4 × u32, exposed as `StateId` (a GUID).
-* `genU32()`: `t = x ^ (x << 15); x, y, z = y, z, w; w = w ^ (w >> 21) ^ t ^ (t >> 4); return w`.
-* `genF32()` = `genU32() / 2^32`.
-* `FacilityDataManager._RandomManual` holds 56 generators (enum `RandomSeedManual`).
-  `GuiCustomBuildup.calcRandomSeed(cost)` uses `32 + type + tier * (3 - type)`, where
-  `tier = trunc((cost - 10) / 2)` (0..5; otherwise generator 18). The enum names do **not**
-  describe this arithmetic. Normal/Skills+/Slots+ have strides 3/2/1, and Stability always
-  uses 35. Cost 12 shares generator 35 across all four options. Confirmed by reading the
-  game's selector and by a Kaiser Crown X normal augment moving only generator 35:
-  `(2751145438,2451486738,3155500154,666053897)` ->
-  `(3155500154,666053897,364268471,3611330697)`, yielding defense +16 only.
-  Plans must group by generator and walk each step with its own option and cost.
-  All 56 states are saved in `FacilityDataManager.SaveData` as a GUID list.
+* 状态：4 × u32，以 `StateId`（一个 GUID）暴露。
+* `genU32()`：`t = x ^ (x << 15); x, y, z = y, z, w; w = w ^ (w >> 21) ^ t ^ (t >> 4); return w`。
+* `genF32()` = `genU32() / 2^32`。
+* `FacilityDataManager._RandomManual` 包含 56 个生成器（枚举 `RandomSeedManual`）。`GuiCustomBuildup.calcRandomSeed(cost)` 使用 `32 + type + tier * (3 - type)`，其中 `tier = trunc((cost - 10) / 2)`（0..5；否则为生成器 18）。枚举名称**并不**描述这套算术。Normal/Skills+/Slots+ 的步长分别为 3/2/1，Stability 始终使用 35。费用 12 在全部四个选项中共用生成器 35。通过阅读游戏的选择器以及一次只推进生成器 35 的 Kaiser Crown X 普通炼化得到确认：`(2751145438,2451486738,3155500154,666053897)` -> `(3155500154,666053897,364268471,3611330697)`，结果只有防御 +16。计划必须按生成器分组，并带着各自的选项和费用逐步推进。全部 56 个状态以 GUID 列表的形式保存在 `FacilityDataManager.SaveData` 中。
 
-Every weighted lot draws one `genU32()` and picks with `u % sum(weights)`.
+每次加权抽取都会调用一次 `genU32()`，并用 `u % sum(weights)` 选取。
 
 ## `ArmorCustomBuildupData.createResult(cost, …, buildupType, seed)`
 
-Tables: `CustomBuildupArmorCategoryLotUserData` (category weights per table, `[40, 30, 10, 20]` for
-Def/Res/Slot/Skill), `CustomBuildupArmorLotUserData` (buildup weights per category),
-`CustomBuildupBaseUserData` (cost, values, value weights), `CustomBuildupEquipSkillDetailUserData`
-(skill pool by cost), `PlEquipSkillBaseData` (skill max levels, 0-based).
+表：`CustomBuildupArmorCategoryLotUserData`（每表的类别权重，Def/Res/Slot/Skill 为 `[40, 30, 10, 20]`）、`CustomBuildupArmorLotUserData`（每类别下的炼化项目权重）、`CustomBuildupBaseUserData`（费用、数值、数值权重）、`CustomBuildupEquipSkillDetailUserData`（按费用划分的技能池）、`PlEquipSkillBaseData`（技能最大等级，从 0 开始）。
 
-`remaining = cost`; repeat up to 52 lots:
+`remaining = cost`；最多重复 52 次抽取：
 
-1. When 6 entries exist, the 7th is a *fill*: the defense buildup with the highest cost
-   `<= remaining`, without a lot (its value index is still lotted). If the defense total becomes 0,
-   all defense entries are removed and lotting continues; otherwise the roll ends.
-2. Category: forced for the first lots of each type (below), otherwise lotted. Stability turns a
-   Skill result into Defense.
-3. Buildup: forced id list or lotted among the category's entries with weight > 0 (Stability only
-   positive-cost ones). A single candidate takes no draw.
-4. Value index: lotted only when more than one value weight is non-zero.
-5. Skill: `+1` picks from the skills whose cost equals the buildup cost (`u % n`); `-1` picks one of
-   the armor's skills (`u % n`).
-6. Rejected (draws already spent) when: cost > remaining; skill `-1` more times than the armor's
-   level; skill `+1` beyond the skill's max level; a skill `+1` of a skill the piece does not have
-   when the piece is out of skill slots (a piece holds 5 skills: the armor's own plus one per entry of
-   a new skill; raising an already added skill again is allowed). The forced Skills+ skill is lotted
-   again when it is the skill the forced `-1` just removed. The same skill can get `+1` more than once
-   in one augment.
-7. Accepted entries reduce `remaining`. If a group sums to 0 (all defense, one element's
-   resistance, one skill), the whole group is removed and its cost refunded.
-8. The roll ends when `remaining <= 0`. A dropped group refunds its costs, which can leave `remaining`
-   below 0 (a skill's forced `-1`, cost -10, cancelled by a later `+1` of it, cost 6): the roll ends
-   there too (seen in game on Flaming Espinas Grip, Slots+; `tests/test_real_rolls.py`).
+1. 当已有 6 个条目时，第 7 个是 *fill*（填充）：费用 `<= remaining` 的最高费用防御炼化，不进行抽取（但其数值索引仍会抽取）。如果防御合计变为 0，则移除所有防御条目并继续抽取；否则本次炼化结束。
+2. 类别：每种类型的开头几次抽取是强制的（见下表），其余为抽取。Stability 会把技能结果变成防御。
+3. 具体项目：按强制 id 列表，或在该类别中权重 > 0 的条目里抽取（Stability 只取正费用的条目）。只有一个候选时不消耗抽取。
+4. 数值索引：只有当不止一个数值权重非零时才抽取。
+5. 技能：`+1` 从费用等于该炼化费用的技能中选取（`u % n`）；`-1` 从防具自身的技能中选取一个（`u % n`）。
+6. 以下情况视为被拒绝（已消耗的抽取不退回）：费用 > remaining；对某技能 `-1` 的次数超过该技能在防具上的等级；技能 `+1` 超过该技能的最大等级；防具的技能槽已满时，对防具原本没有的技能进行 `+1`（一件防具可容纳 5 个技能：防具自身的技能，加上每个新增技能条目各一个；再次提升已添加的技能是允许的）。当强制 Skills+ 选出的技能恰好是强制 `-1` 刚移除的技能时，会重新抽取。同一个技能在一次炼化中可以被 `+1` 多次。
+7. 被接受的条目会减少 `remaining`。如果某一组合计为 0（全部防御、某一项耐性、某一个技能），则整组移除并退还其费用。
+8. 当 `remaining <= 0` 时本次炼化结束。被丢弃的组合会退还费用，这可能使 `remaining` 低于 0（某技能的强制 `-1`，费用 -10，被之后对它的 `+1`，费用 6，所抵消）：此时炼化也在此结束（在游戏中的 Flaming Espinas Grip 上以 Slots+ 观察到；`tests/test_real_rolls.py`）。
 
-| type | forced lots |
+| 类型 | 强制抽取 |
 | --- | --- |
-| 0 Augment | Def (lotted), Skill (lotted) |
-| 1 Skills+ | Skill −1 (149), resistance penalty −7 (lotted element), skill +1 of cost 9/12/15 |
-| 2 Slots+ | Skill −1 (149), Def −25 (61), slot +1/+2 (139/140) |
-| 3 Stability | Def (lotted); then no Skill, no negative buildups |
+| 0 Augment | Def（抽取）、Skill（抽取） |
+| 1 Skills+ | Skill −1（149）、耐性惩罚 −7（抽取属性）、技能 +1，费用 9/12/15 |
+| 2 Slots+ | Skill −1（149）、Def −25（61）、插槽 +1/+2（139/140） |
+| 3 Stability | Def（抽取）；之后没有 Skill，也没有负向项目 |

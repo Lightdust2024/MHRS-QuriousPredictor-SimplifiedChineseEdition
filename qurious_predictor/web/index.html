@@ -22,11 +22,14 @@ button, input, select { font: inherit; color: var(--text); }
   color: var(--gold); border-bottom: 1px solid var(--line); background: linear-gradient(90deg, #3b2f1d, transparent); }
 
 /* top bar */
-header { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line2);
+header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; border-bottom: 1px solid var(--line2);
   background: linear-gradient(180deg, #2c2418, #1a1510); }
 header .title { font-size: 18px; font-weight: 700; color: var(--gold); letter-spacing: .04em; margin-right: 10px;
+  white-space: nowrap;
   text-shadow: 0 1px 0 #000; }
-header label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+header label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+header .btn, header select { white-space: nowrap; }
+header #hunter { max-width: 360px; }
 select, input[type=text], input[type=search], input[type=number] { background: #120f0b; border: 1px solid var(--line2); border-radius: 4px;
   height: 32px; padding: 0 8px; }
 input[type=number] { width: 80px; }
@@ -391,6 +394,7 @@ input.rollsin { width: 84px; }
   <button class="btn" id="reload" title="Read the save again (save in game first)">Reload save</button>
   <span class="spacer"></span>
   <label for="rolls">Rolls</label><input id="rolls" type="number" min="1" max="1000" step="10">
+  <label for="uiLang">Language</label><select id="uiLang"></select>
   <label for="lang">Names</label><select id="lang"></select>
   <button class="btn" id="gamedir">Game folder…</button>
 </header>
@@ -643,16 +647,55 @@ input.rollsin { width: 84px; }
   </div>
 </div>
 <div class="loading" id="loading">Reading game data…</div>
+<script>
+/* The interface catalogs arrive with the API; this only covers the loading screen. */
+if ((navigator.language || "").toLowerCase().startsWith("zh")) document.getElementById("loading").textContent = "正在读取游戏数据…";
+</script>
 
 <script>
 const ITEM_COLORS = {0:"#ffffff",1:"#ffffff",2:"#aeaeae",3:"#f072b8",4:"#ffff70",5:"#ffb356",6:"#ff721f",7:"#ff4c17",
   8:"#2ce095",9:"#a443e0",10:"#486eff",11:"#5aa9ff",12:"#9fccff",13:"#9a7751",14:"#9ac183",15:"#ca0000",16:"#007bca",17:"#a800a8"};
 const PARTS = ["head", "chest", "arms", "waist", "legs"];
+const PART_LABELS = ["Head", "Chest", "Arms", "Waist", "Legs"];
+const partLabel = i => tr(PART_LABELS[i] || "");
+const LANG_NAMES = { "en": "English", "ja": "日本語", "zh-cn": "简体中文", "zh-tw": "繁體中文", "ko": "한국어",
+  "de": "Deutsch", "fr": "Français", "it": "Italiano", "es": "Español", "es-419": "Español (Latinoamérica)",
+  "pt-br": "Português (Brasil)", "ru": "Русский", "pl": "Polski", "ar": "العربية" };
 const ELEMENTS = ["fire", "water", "thunder", "ice", "dragon"];
-const S = { icons: {}, settings: {}, armors: [], skills: [], pred: null, all: null, mode: "piece" };
+const ELEMENT_LABELS = ["Fire", "Water", "Thunder", "Ice", "Dragon"];
+const elementLabel = i => tr(ELEMENT_LABELS[i] || ELEMENTS[i] || "");
+const S = { icons: {}, settings: {}, armors: [], skills: [], pred: null, all: null, mode: "piece",
+  ui: { lang: "en", languages: [], messages: {} } };
 const $ = id => document.getElementById(id);
 const api = () => window.pywebview.api;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+/* Interface text: the key is the English source; a missing translation stays English.
+   Keys are matched with whitespace collapsed, so an HTML template may wrap its English text. */
+const normKey = s => String(s).replace(/\s+/g, " ").trim();
+function lookupTable() {
+  if (!S.ui.table) S.ui.table = Object.fromEntries(
+    Object.entries(S.ui.messages || {}).map(([key, value]) => [normKey(key), value]));
+  return S.ui.table;
+}
+function tr(key, vars) {
+  const table = lookupTable(), k = normKey(key);
+  const text = Object.prototype.hasOwnProperty.call(table, k) ? table[k] : key;
+  return vars ? text.replace(/\{(\w+)\}/g, (m, name) => (name in vars ? vars[name] : m)) : text;
+}
+/* Static markup stays in English in the file; translate its text nodes and attributes once at boot. */
+function applyStaticI18n() {
+  const map = lookupTable();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const raw = node.nodeValue, key = raw.trim();
+    if (key && Object.prototype.hasOwnProperty.call(map, normKey(key))) node.nodeValue = raw.replace(key, map[normKey(key)]);
+  }
+  for (const el of document.querySelectorAll("[title],[placeholder],[aria-label]"))
+    for (const attr of ["title", "placeholder", "aria-label"]) {
+      const value = el.getAttribute(attr);
+      if (value && Object.prototype.hasOwnProperty.call(map, normKey(value))) el.setAttribute(attr, map[normKey(value)]);
+    }
+}
 
 /* Game icons are grayscale masks the game tints: color × luminance, alpha kept (like the game). */
 function mask(name, color, title, cls = "") {
@@ -666,8 +709,8 @@ function img(name, title, cls = "") {
 }
 const skillIcon = (color, title, cls = "") => mask("skill", ITEM_COLORS[color] || "#fff", title, cls);
 function slot(lv, up) {
-  if (!lv) return `<span class="slot-empty" title="no slot"></span>`;
-  return mask("slot" + lv, up ? "var(--up)" : "#efe6d2", `Lv${lv} slot${up ? " (qurious)" : ""}`);
+  if (!lv) return `<span class="slot-empty" title="${esc(tr("no slot"))}"></span>`;
+  return mask("slot" + lv, up ? "var(--up)" : "#efe6d2", up ? tr("Lv{lv} slot (qurious)", { lv }) : tr("Lv{lv} slot", { lv }));
 }
 const signed = v => `<span class="val ${v > 0 ? "pos" : v < 0 ? "neg" : "zero"}">${v > 0 ? "+" + v : v}</span>`;
 const status = t => $("status").textContent = t;
@@ -698,7 +741,7 @@ function makePicker(el, opts) {
     el.classList.add("open");
     const pop = document.createElement("div");
     pop.className = "picker-pop";
-    pop.innerHTML = (opts.search ? `<input type="text" placeholder="Search…">` : "") + `<div class="picker-list"></div>`;
+    pop.innerHTML = (opts.search ? `<input type="text" placeholder="${esc(tr("Search…"))}">` : "") + `<div class="picker-list"></div>`;
     el.appendChild(pop);
     const list = pop.querySelector(".picker-list"), input = pop.querySelector("input");
     let shown = [], active = 0;
@@ -707,7 +750,7 @@ function makePicker(el, opts) {
       shown = p.items.filter(i => !q || i.text.toLowerCase().includes(q));
       active = Math.max(0, Math.min(active, shown.length - 1));
       list.innerHTML = shown.map((i, k) => `<div class="picker-item ${k === active ? "active" : ""} ${i.value === p.value ? "sel" : ""} ${i.disabled ? "disabled" : ""}" data-k="${k}" title="${esc(i.title || "")}">${i.html}</div>`).join("")
-        || `<div class="picker-empty">Nothing found</div>`;
+        || `<div class="picker-empty">${esc(tr("Nothing found"))}</div>`;
       list.querySelector(".active")?.scrollIntoView({ block: "nearest" });
     };
     list.addEventListener("mousedown", e => { const it = e.target.closest(".picker-item"); if (it) { e.preventDefault(); if (!shown[+it.dataset.k].disabled) choose(shown[+it.dataset.k].value); } });
@@ -729,19 +772,19 @@ function makePicker(el, opts) {
   p.set = v => {
     p.value = v;
     const it = p.items.find(i => i.value === v);
-    btn.innerHTML = it ? (it.selectedHtml ?? it.html) : `<span class="ph">${esc(opts.placeholder || "Select…")}</span>`;
+    btn.innerHTML = it ? (it.selectedHtml ?? it.html) : `<span class="ph">${esc(opts.placeholder || tr("Select…"))}</span>`;
   };
   return p;
 }
 
-const skillItem = s => ({ value: s.id, text: s.name, title: s.qurious ? "" : "Qurious never adds this skill: only pieces that already have it can match",
-  html: `${skillIcon(s.color, s.name)}<span>${esc(s.name)}</span>${s.qurious ? "" : `<span class="hint">armor only</span>`}` });
-const slotItems = () => [{ value: 0, text: "any", html: `<span class="muted">any</span>` }]
+const skillItem = s => ({ value: s.id, text: s.name, title: s.qurious ? "" : tr("Qurious never adds this skill: only pieces that already have it can match"),
+  html: `${skillIcon(s.color, s.name)}<span>${esc(s.name)}</span>${s.qurious ? "" : `<span class="hint">${esc(tr("armor only"))}</span>`}` });
+const slotItems = () => [{ value: 0, text: tr("any"), html: `<span class="muted">${esc(tr("any"))}</span>` }]
   .concat([1, 2, 3, 4].map(l => ({ value: l, text: "Lv" + l, html: `${slot(l, false)}<span>Lv${l}</span>` })));
 let skillPick, levelPick, slotPicks;
 
 function setupFilters() {
-  skillPick = makePicker($("skillpick"), { search: true, placeholder: "Choose a skill…", onChange: updateLevels });
+  skillPick = makePicker($("skillpick"), { search: true, placeholder: tr("Choose a skill…"), onChange: updateLevels });
   levelPick = makePicker($("levelpick"), {});
   slotPicks = [0, 1, 2].map(i => makePicker($("slot" + i), {
     onChange: v => { const s = [...F().slots]; s[i] = v; setFilters({ slots: s }); }
@@ -769,7 +812,7 @@ function updateLevels() {
   // skill's max is possible; levels far above the piece's own are just rarer.
   const items = [...Array(max).keys()].map(i => {
     const lv = i + 1;
-    const hint = !a ? "" : lv <= have ? "on piece" : lv > have + 1 ? "rare" : "";
+    const hint = !a ? "" : lv <= have ? tr("on piece") : lv > have + 1 ? tr("rare") : "";
     return { value: lv, text: "Lv" + lv,
       html: `<span>≥ Lv ${lv}</span>${hint ? `<span class="hint">${hint}</span>` : ""}` };
   });
@@ -786,8 +829,8 @@ function syncFilterUi() {
   $("orskill").style.opacity = f.skills.length ? 1 : .45;
   $("wanted").innerHTML = f.skills.map((g, gi) => `<span class="want">${g.map((w, wi) => {
     const s = S.skills.find(x => x.id === w.id) || { name: "#" + w.id, color: 0 };
-    return `${wi ? `<span class="or">or</span>` : ""}${skillIcon(s.color, s.name)}${esc(s.name)}<b style="color:var(--gold);margin-left:4px">≥ Lv${w.level}</b><button data-unwant="${gi}:${wi}" title="Remove">✕</button>`;
-  }).join("")}</span>`).join(`<span class="and">and</span>`);
+    return `${wi ? `<span class="or">${esc(tr("or"))}</span>` : ""}${skillIcon(s.color, s.name)}${esc(s.name)}<b style="color:var(--gold);margin-left:4px">≥ Lv${w.level}</b><button data-unwant="${gi}:${wi}" title="${esc(tr("Remove"))}">✕</button>`;
+  }).join("")}</span>`).join(`<span class="and">${esc(tr("and"))}</span>`);
   showSearchUi();
 }
 
@@ -800,7 +843,7 @@ function setFilters(patch) {
 }
 
 function addSkill(asOr) {
-  if (skillPick.value === null) { status("Choose a skill first."); return; }
+  if (skillPick.value === null) { status(tr("Choose a skill first.")); return; }
   const w = { id: skillPick.value, level: levelPick.value || 1 };
   const groups = F().skills.map(g => g.filter(x => x.id !== w.id)).filter(g => g.length);
   if (asOr && groups.length) groups[groups.length - 1].push(w); else groups.push([w]);
@@ -816,8 +859,15 @@ function removeSkill(gi, wi) {
 async function boot() {
   const r = await api().init();
   $("loading").style.display = "none";
+  if (r.ui) {
+    S.ui = r.ui;
+    document.documentElement.lang = r.ui.lang;
+    document.title = tr("MH Rise Qurious Predictor");
+    api().set_title(document.title);
+    applyStaticI18n();
+  }
   if (r.error) { status(r.error); return; }
-  Object.assign(S, { icons: r.icons, settings: r.settings, types: r.types });
+  Object.assign(S, { icons: r.icons, settings: r.settings, types: r.types, ui: r.ui });
   for (const key of ["filters", "rankFilters"]) {
     S.settings[key] = { ...EMPTY_FILTERS, ...(S.settings[key] || {}) };
     S.settings[key].skills = groupsOf(S.settings[key].skills);
@@ -827,9 +877,13 @@ async function boot() {
   $("rolls").value = S.settings.rolls;
   $("ownedonly").checked = $("rownedonly").checked = !!L().ownedOnly;
   $("rankdepth").value = S.settings.rankDepth || 200;
-  $("lang").innerHTML = r.langs.map(l => `<option ${l === S.settings.lang ? "selected" : ""}>${l}</option>`).join("");
+  const autoName = (r.ui.languages.find(l => l.code === r.ui.lang) || { name: "English" }).name;
+  $("uiLang").innerHTML = `<option value="auto">${esc(tr("Auto ({language})", { language: autoName }))}</option>` +
+    r.ui.languages.map(l => `<option value="${esc(l.code)}">${esc(l.name)}</option>`).join("");
+  $("uiLang").value = S.settings.uiLang || "auto";
+  $("lang").innerHTML = r.langs.map(l => `<option value="${esc(l)}" ${l === S.settings.lang ? "selected" : ""}>${esc(LANG_NAMES[l] || l)}</option>`).join("");
   $("hunter").innerHTML = r.hunters.map(h =>
-    `<option value="${h.key}">${esc(h.name)} — HR ${h.hr} / MR ${h.mr} (slot ${h.slot}${h.persona ? ", " + esc(h.persona) : ""})</option>`).join("");
+    `<option value="${h.key}">${esc(h.name)} — HR ${h.hr} / MR ${h.mr} (${esc(tr("slot {slot}", { slot: h.slot }))}${h.persona ? ", " + esc(h.persona) : ""})</option>`).join("");
   if (r.hunters.some(h => h.key === S.settings.hunter)) $("hunter").value = S.settings.hunter;
   if (!S.types.some(t => t.id === S.settings.type)) S.settings.type = S.types[0].id;
   setupFilters();
@@ -846,7 +900,7 @@ async function boot() {
   S.exportKinds = await api().export_kinds();
   renderParts(); renderModes(); syncFilterUi();
   showMode();
-  if (r.hunters.length) await loadHunter(); else status("No MH Rise save found on this PC. Skills are available without a save.");
+  if (r.hunters.length) await loadHunter(); else status(tr("No MH Rise save found on this PC. Skills are available without a save."));
 }
 
 async function loadSkills() {
@@ -861,7 +915,7 @@ async function loadWeapons() {
 }
 
 async function loadHunter() {
-  status("Reading save…");
+  status(tr("Reading save…"));
   await stopJob();
   const r = await api().load_hunter($("hunter").value);
   if (r.error) { status(r.error); return; }
@@ -869,7 +923,8 @@ async function loadHunter() {
   S.all = null;
   renderRarities(); renderArmors();
   const owned = S.armors.filter(a => a.count).length;
-  status(`${S.armors.length} qurious-capable armor pieces in the game, ${owned} crafted. Predictions follow the save as it is now: after augmenting, save in game and press Reload save.`);
+  status(tr("{total} qurious-capable armor pieces in the game, {owned} crafted. Predictions follow the save as it is now: after augmenting, save in game and press Reload save.",
+    { total: S.armors.length, owned }));
   const info = await api().builder_info();
   if (!info.error) { S.bskills = info.skills; S.loadouts = info.loadouts; S.barmors = info.armors; S.bweapons = info.weapons; S.bweaponTypes = info.weaponTypes; }
   S.build = null; S.optCurrent = null; S.loadSum = null;
@@ -892,14 +947,14 @@ function saveList(patch) {
 }
 
 function renderParts() {
-  $("parts").innerHTML = $("rparts").innerHTML = `<span class="chip ${L().part < 0 ? "on" : ""}" data-part="-1">All</span>` +
-    PARTS.map((p, i) => `<span class="chip ${L().part === i ? "on" : ""}" data-part="${i}" title="${p}">${mask(p, "var(--gold)", p)}</span>`).join("");
+  $("parts").innerHTML = $("rparts").innerHTML = `<span class="chip ${L().part < 0 ? "on" : ""}" data-part="-1">${esc(tr("All"))}</span>` +
+    PARTS.map((p, i) => `<span class="chip ${L().part === i ? "on" : ""}" data-part="${i}" title="${esc(partLabel(i))}">${mask(p, "var(--gold)", partLabel(i))}</span>`).join("");
 }
 
 function renderRarities() {
   const rars = [...new Set(S.armors.map(a => a.rarity))].sort((a, b) => b - a);
   if (L().rarity && !rars.includes(L().rarity)) saveList({ rarity: 0 });
-  $("rarities").innerHTML = $("rrarities").innerHTML = [0, ...rars].map(r => `<span class="chip ${L().rarity === r ? "on" : ""}" data-rarity="${r}">${r ? "Rarity " + r : "All"}</span>`).join("");
+  $("rarities").innerHTML = $("rrarities").innerHTML = [0, ...rars].map(r => `<span class="chip ${L().rarity === r ? "on" : ""}" data-rarity="${r}">${r ? esc(tr("Rarity {rarity}", { rarity: r })) : esc(tr("All"))}</span>`).join("");
 }
 
 function listedArmors() {
@@ -912,28 +967,28 @@ function listedArmors() {
 
 function renderArmors() {
   const list = listedArmors();
-  $("listtitle").textContent = `Armor (${list.length})`;
+  $("listtitle").textContent = tr("Armor ({count})", { count: list.length });
   let html = "", group = null;
   for (const a of list) {
     if (a.rarity !== group) {
       group = a.rarity;
       const n = list.filter(x => x.rarity === group).length, costs = [...new Set(list.filter(x => x.rarity === group).map(x => x.cost))].sort((x, y) => x - y);
-      html += `<div class="group">Rarity ${group}<span>${n} pieces · augment cost ${costs.join(", ")}</span></div>`;
+      html += `<div class="group">${esc(tr("Rarity {rarity}", { rarity: group }))}<span>${esc(tr("{count} pieces · augment cost {costs}", { count: n, costs: costs.join(", ") }))}</span></div>`;
     }
     html += `
     <div class="armor ${S.mode === "piece" && a.id === S.settings.armor ? "sel" : ""}" data-id="${a.id}">
-      ${mask(PARTS[a.part], "var(--gold)", PARTS[a.part])}
+      ${mask(PARTS[a.part], "var(--gold)", partLabel(a.part))}
       <div style="min-width:0">
         <div class="nm">${esc(a.name)}</div>
-        <div class="askills">${a.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} <b>${s.level}</b></span>`).join("") || `<span class="muted">no skills</span>`}</div>
+        <div class="askills">${a.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} <b>${s.level}</b></span>`).join("") || `<span class="muted">${esc(tr("no skills"))}</span>`}</div>
       </div>
       <div style="text-align:right">
         <div class="sub" style="justify-content:flex-end">${a.slots.map(l => slot(l, false)).join("")}</div>
-        ${a.count ? `<div class="own" title="Crafted">✓ ×${a.count}</div>` : ""}
+        ${a.count ? `<div class="own" title="${esc(tr("Crafted"))}">✓ ×${a.count}</div>` : ""}
       </div>
     </div>`;
   }
-  $("armors").innerHTML = html || `<div class="empty">No armor matches.</div>`;
+  $("armors").innerHTML = html || `<div class="empty">${esc(tr("No armor matches."))}</div>`;
 }
 
 /* ---- modes ----------------------------------------------------------------------------------------- */
@@ -986,12 +1041,12 @@ async function selectArmor(id) {
   S.error = null;
   if (filtering()) return startFind();
   await stopJob();
-  status("Simulating…");
+  status(tr("Simulating…"));
   const n = Math.max(1, Math.min(1000, parseInt($("rolls").value) || 200));
   const r = await api().predict(id, n);
   if (r.error) { status(r.error); return; }
   S.pred = r;
-  status(`Next ${n} rolls per augment option.`);
+  status(tr("Next {n} rolls per augment option.", { n }));
   showMode();
 }
 
@@ -1021,7 +1076,7 @@ async function startFind() {
   r.streams.forEach(s => Object.assign(types[s.type], { ended: false, impossible: false }));
   S.pred = { types, search: true, sameCost: "…" };
   startPolling({ kind: "piece", since: 0, streams: r.streams });
-  status("Searching… every augment option advances together, results appear as they are found (up to 50 each).");
+  status(tr("Searching… every augment option advances together, results appear as they are found (up to 50 each)."));
   showMode();
 }
 
@@ -1032,7 +1087,7 @@ async function startAll() {
   if (r.error) { S.all = { error: r.error, results: [] }; status(r.error); showMode(); return; }
   S.all = { results: [], pieces: ids.length, streams: r.streams.length, depth: 0, total: 0, done: false, stale: false };
   startPolling({ kind: "all", since: 0, streams: r.streams });
-  status(`Searching ${ids.length} pieces × augment options on every CPU core; closest results first.`);
+  status(tr("Searching {pieces} pieces × augment options on every CPU core; closest results first.", { pieces: ids.length }));
   showMode();
 }
 
@@ -1060,7 +1115,7 @@ async function poll() {
   if (r.done) {
     clearInterval(pollTimer); pollTimer = null;
     S.searching = false;
-    status(`Search ${r.cancelled ? "stopped" : "finished"}: ${r.total.toLocaleString()} rolls simulated.`);
+    status(tr("Search {state}: {total} rolls simulated.", { state: r.cancelled ? tr("stopped") : tr("finished"), total: r.total.toLocaleString() }));
   }
   showSearchUi(); renderTabs(); renderHead();
   const empty = job.kind === "piece" ? !S.pred.types[S.settings.type].rolls.length
@@ -1072,26 +1127,27 @@ function showSearchUi() {
   $("stop").style.display = S.searching && S.job && S.job.kind !== "rank" ? "" : "none";
   $("clear").style.display = filtering() ? "" : "none";
   $("searchall").style.display = S.mode === "all" ? "" : "none";
-  $("searchall").textContent = S.all && !S.all.stale && !S.searching && S.all.results ? "Search again" : "Search";
+  $("searchall").textContent = S.all && !S.all.stale && !S.searching && S.all.results ? tr("Search again") : tr("Search");
   let p = "";
-  if (S.searching && S.job && S.job.kind === "piece") p = `Scanned ${(S.pred.total || 0).toLocaleString()} rolls…`;
-  if (S.searching && S.job && S.job.kind === "all") p = !S.all.total ? "Starting search on every CPU core…" : `Every piece checked up to ${S.all.depth.toLocaleString()} rolls · ${S.all.total.toLocaleString()} simulated`;
+  if (S.searching && S.job && S.job.kind === "piece") p = tr("Scanned {total} rolls…", { total: (S.pred.total || 0).toLocaleString() });
+  if (S.searching && S.job && S.job.kind === "all") p = !S.all.total ? tr("Starting search on every CPU core…")
+    : tr("Every piece checked up to {depth} rolls · {total} simulated", { depth: S.all.depth.toLocaleString(), total: S.all.total.toLocaleString() });
   $("progress").textContent = p;
   const ranking = S.searching && S.job && S.job.kind === "rank";
   $("rankstop").style.display = ranking ? "" : "none";
-  $("rankrun").textContent = S.rank && !S.rank.stale && !ranking && !S.rank.error ? "Rank again" : "Rank";
-  $("rprogress").textContent = !ranking ? "" : !S.rank.total ? "Starting on every CPU core…"
-    : `${S.rank.total.toLocaleString()} of ${(S.rank.streams * S.rank.depth).toLocaleString()} rolls`;
+  $("rankrun").textContent = S.rank && !S.rank.stale && !ranking && !S.rank.error ? tr("Rank again") : tr("Rank");
+  $("rprogress").textContent = !ranking ? "" : !S.rank.total ? tr("Starting on every CPU core…")
+    : tr("{done} of {total} rolls", { done: S.rank.total.toLocaleString(), total: (S.rank.streams * S.rank.depth).toLocaleString() });
 }
 
 function renderHead() {
   if (S.mode === "weapons") {
-    $("head").innerHTML = `<span class="big">Weapons</span><span class="rar">${S.weaponCatalog?.weapons.length || 0} weapons</span><div class="note">Browse the upgrade tree and select a weapon for details. The sharpness bars show the selected Handicraft level. Choose Base to see sharpness without Handicraft. Max slot sharpness bonus includes the automatic bonus for eligible weapons; turn it off to compare unaugmented sharpness. Paid Sharpness Boost augments are not included. Attack and element remain base stats.</div>`;
+    $("head").innerHTML = `<span class="big">${esc(tr("Weapons"))}</span><span class="rar">${esc(tr("{count} weapons", { count: S.weaponCatalog?.weapons.length || 0 }))}</span><div class="note">${tr("Browse the upgrade tree and select a weapon for details. The sharpness bars show the selected Handicraft level. Choose Base to see sharpness without Handicraft. Max slot sharpness bonus includes the automatic bonus for eligible weapons; turn it off to compare unaugmented sharpness. Paid Sharpness Boost augments are not included. Attack and element remain base stats.")}</div>`;
     return;
   }
   if (S.mode === "skills") {
     const incomplete = (S.catalog || []).filter(s => ["partial", "pending"].includes(s.referenceStatus)).length;
-    $("head").innerHTML = `<span class="big">Skills</span><span class="rar">${(S.catalog || []).length} skills</span>${incomplete ? `<span class="rar">${incomplete} partial / unverified references</span>` : ""}<div class="note">Equipment skill descriptions and effects at every level. Skill levels add up across your equipment, up to the skill's maximum level. Use Missing / partial values to see the remaining numeric reference gaps.</div>`;
+    $("head").innerHTML = `<span class="big">${esc(tr("Skills"))}</span><span class="rar">${esc(tr("{count} skills", { count: (S.catalog || []).length }))}</span>${incomplete ? `<span class="rar">${esc(tr("{count} partial / unverified references", { count: incomplete }))}</span>` : ""}<div class="note">${tr("Equipment skill descriptions and effects at every level. Skill levels add up across your equipment, up to the skill's maximum level. Use Missing / partial values to see the remaining numeric reference gaps.")}</div>`;
     return;
   }
   if (S.mode === "planner") return renderPlanHead();
@@ -1103,31 +1159,29 @@ function renderHead() {
   if (S.mode === "rank") return renderRankHead();
   if (S.mode === "all") {
     const n = listedArmors().length, a = S.all;
-    let note = `Finds, for every armor piece listed on the left and every augment option, the closest roll that passes the
+    let note = tr(`Finds, for every armor piece listed on the left and every augment option, the closest roll that passes the
       filters, using all CPU cores. Wanted skills must be added by the augment itself (pieces that already have
       them are not listed at 1 roll). <b>Rolls</b> = n means n−1 augments of that same piece and option first (pieces with the same
-      augment cost share the sequence).`;
-    if (a && a.stale) note += ` <b style="color:var(--gold)">Filters or list changed: press Search again.</b>`;
-    else if (a && a.done && !a.error) note += ` Every piece without a result was checked up to ${a.depth.toLocaleString()} rolls.`;
-    $("head").innerHTML = `<span class="big">All listed armor</span><span class="rar">${n} pieces</span>
-      ${L().ownedOnly ? `<span class="rar">crafted only</span>` : ""}${L().rarity ? `<span class="rar">Rarity ${L().rarity}</span>` : ""}
+      augment cost share the sequence).`);
+    if (a && a.stale) note += ` <b style="color:var(--gold)">${esc(tr("Filters or list changed: press Search again."))}</b>`;
+    else if (a && a.done && !a.error) note += ` ${esc(tr("Every piece without a result was checked up to {depth} rolls.", { depth: a.depth.toLocaleString() }))}`;
+    $("head").innerHTML = `<span class="big">${esc(tr("All listed armor"))}</span><span class="rar">${esc(tr("{count} pieces", { count: n }))}</span>
+      ${L().ownedOnly ? `<span class="rar">${esc(tr("crafted only"))}</span>` : ""}${L().rarity ? `<span class="rar">${esc(tr("Rarity {rarity}", { rarity: L().rarity }))}</span>` : ""}
       <div class="note">${note}</div>`;
     return;
   }
   const a = S.armors.find(x => x.id === S.settings.armor);
-  if (!a) { $("head").innerHTML = `<span class="muted">Select an armor piece.</span>`; return; }
+  if (!a) { $("head").innerHTML = `<span class="muted">${esc(tr("Select an armor piece."))}</span>`; return; }
   const t = S.settings.type, tp = S.types.find(x => x.id === t);
   const seed = S.pred && S.pred.types[t] && S.pred.types[t].seed !== undefined ? S.pred.types[t].seed : "";
   const same = S.armors.filter(x => x.count && x.cost === a.cost).length;
   $("head").innerHTML = `
-    ${mask(PARTS[a.part], "var(--gold)", PARTS[a.part])}<span class="big">${esc(a.name)}</span>
+    ${mask(PARTS[a.part], "var(--gold)", partLabel(a.part))}<span class="big">${esc(a.name)}</span>
     <span>${a.slots.map(l => slot(l, false)).join("")}</span>
     <span>${a.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}<span>${esc(s.name)} Lv${s.level}</span></span>`).join("")}</span>
-    <span class="rar">Rarity ${a.rarity}</span><span class="cost">Cost ${a.cost}</span>
-    ${a.count ? `<span class="own">✓ crafted ×${a.count}</span>` : `<span class="muted">not crafted yet</span>`}
-    <div class="note"><b>Rolls</b> = 1 is the next "${esc(tp.name)}" on this piece, 2 the one after, and so on. This sequence${seed !== "" ? ` (generator ${seed})` : ""} is shared by every
-      armor piece with cost ${a.cost} and the same augment option (${same} crafted in your box). Augmenting any of them
-      moves it forward, so reload the save after each augment. Other options and costs can share this sequence too; follow the saved plan's order.</div>`;
+    <span class="rar">${esc(tr("Rarity {rarity}", { rarity: a.rarity }))}</span><span class="cost">${esc(tr("Cost {cost}", { cost: a.cost }))}</span>
+    ${a.count ? `<span class="own">${esc(tr("✓ crafted ×{count}", { count: a.count }))}</span>` : `<span class="muted">${esc(tr("not crafted yet"))}</span>`}
+    <div class="note">${tr(`<b>Rolls</b> = 1 is the next "{type}" on this piece, 2 the one after, and so on. This sequence{generator} is shared by every armor piece with cost {cost} and the same augment option ({same} crafted in your box). Augmenting any of them moves it forward, so reload the save after each augment. Other options and costs can share this sequence too; follow the saved plan's order.`, { type: tp.name, generator: seed !== "" ? tr(" (generator {seed})", { seed }) : "", cost: a.cost, same })}</div>`;
 }
 
 function renderTabs() {
@@ -1136,17 +1190,17 @@ function renderTabs() {
     let badge = "";
     const tp = S.pred && S.pred.search && S.pred.types[t.id];
     if (filtering() && tp) {
-      if (tp.impossible) badge = `<span class="badge" style="color:var(--dim)">never</span>`;
-      else badge = `<span class="badge" title="matches found · rolls until the first one">${tp.rolls.length}${tp.ended ? "" : "…"}${tp.rolls.length ? " · " + tp.rolls[0].n.toLocaleString() + " rolls" : ""}</span>`;
+      if (tp.impossible) badge = `<span class="badge" style="color:var(--dim)">${esc(tr("never"))}</span>`;
+      else badge = `<span class="badge" title="${esc(tr("matches found · rolls until the first one"))}">${tp.rolls.length}${tp.ended ? "" : "…"}${tp.rolls.length ? " · " + esc(tr("{n} rolls", { n: tp.rolls[0].n.toLocaleString() })) : ""}</span>`;
     }
     return `<span class="tab ${t.id === S.settings.type ? "on" : ""}" data-type="${t.id}">${esc(t.name)}${badge}</span>`;
   }).join("");
 }
 
 const rowCells = (r, ws) => `
-  <td>${img(r.def < 0 ? "defense_down" : "defense", "Defense", r.def ? "" : "off")} ${signed(r.def)}</td>
+  <td>${img(r.def < 0 ? "defense_down" : "defense", tr("Defense"), r.def ? "" : "off")} ${signed(r.def)}</td>
   <td class="slots">${r.slots.map(s => slot(s.lv, s.up)).join("")}</td>
-  <td>${r.res.map((v, i) => `<span class="res">${img(ELEMENTS[i], ELEMENTS[i], v ? "" : "off")}${signed(v)}</span>`).join("")}</td>
+  <td>${r.res.map((v, i) => `<span class="res">${img(ELEMENTS[i], elementLabel(i), v ? "" : "off")}${signed(v)}</span>`).join("")}</td>
   <td class="skills">${r.skills.map(s => `<span class="sk ${ws.has(s.id) && s.v > 0 ? "wanted" : ""}">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span>${signed(s.v)}</span>`).join("")}</td>`;
 const wantedIds = () => new Set(F().skills.flat().map(w => w.id));
 const MAX_ALL_ROWS = 400;
@@ -1168,20 +1222,20 @@ function renderTable() {
     return;
   }
   if (!S.pred || (filtering() && !S.pred.search)) {
-    $("table").innerHTML = `<div class="empty">${S.searching ? "Searching…" : "Pick an armor piece on the left."}</div>`;
+    $("table").innerHTML = `<div class="empty">${S.searching ? esc(tr("Searching…")) : esc(tr("Pick an armor piece on the left."))}</div>`;
     return;
   }
   const tp = S.pred.types[S.settings.type];
   const rows = tp.rolls;
   if (!rows.length) {
-    const why = tp.impossible ? `"${S.types.find(x => x.id === S.settings.type).name}" can never pass these filters on this piece${S.settings.type === 3 ? " (it never adds skills)" : ""}.`
-      : !tp.ended ? `Searching… ${tp.scanned.toLocaleString()} rolls checked, no match yet.`
-      : `None of the next ${tp.scanned.toLocaleString()} rolls passes the filters.`;
+    const why = tp.impossible ? tr('"{name}" can never pass these filters on this piece{extra}.', { name: S.types.find(x => x.id === S.settings.type).name, extra: S.settings.type === 3 ? tr(" (it never adds skills)") : "" })
+      : !tp.ended ? tr("Searching… {n} rolls checked, no match yet.", { n: tp.scanned.toLocaleString() })
+      : tr("None of the next {n} rolls passes the filters.", { n: tp.scanned.toLocaleString() });
     $("table").innerHTML = `<div class="empty">${why}</div>`;
     return;
   }
   const ws = wantedIds();
-  $("table").innerHTML = `<table><thead><tr><th title="Augments of this piece and option until this result (1 = the next one)">Rolls</th><th>Defense</th><th>Slots</th><th>Resistances</th><th>Skills</th></tr></thead><tbody>` +
+  $("table").innerHTML = `<table><thead><tr><th title="${esc(tr("Augments of this piece and option until this result (1 = the next one)"))}">${esc(tr("Rolls"))}</th><th>${esc(tr("Defense"))}</th><th>${esc(tr("Slots"))}</th><th>${esc(tr("Resistances"))}</th><th>${esc(tr("Skills"))}</th></tr></thead><tbody>` +
     rows.map(r => `<tr class="${filtering() ? "match" : ""}"><td class="n">${r.n.toLocaleString()}</td>${rowCells(r, ws)}</tr>`).join("")
     + `</tbody></table>`;
 }
@@ -1190,29 +1244,29 @@ function renderAllTable() {
   const a = S.all;
   $("table").classList.add("all");
   if (!a) {
-    $("table").innerHTML = `<div class="empty">${filtering() ? "Press <b>Search</b> to look through every armor piece listed on the left."
-      : "Add a filter above (for example a skill), then press <b>Search</b>."}</div>`;
+    $("table").innerHTML = `<div class="empty">${filtering() ? tr("Press <b>Search</b> to look through every armor piece listed on the left.")
+      : tr("Add a filter above (for example a skill), then press <b>Search</b>.")}</div>`;
     return;
   }
   if (a.error) { $("table").innerHTML = `<div class="empty" style="color:var(--down)">${esc(a.error)}</div>`; return; }
   if (!a.results.length) {
-    $("table").innerHTML = `<div class="empty">${a.done ? "No piece reached a match." : "Searching…"}</div>`;
+    $("table").innerHTML = `<div class="empty">${a.done ? esc(tr("No piece reached a match.")) : esc(tr("Searching…"))}</div>`;
     return;
   }
   const ws = wantedIds(), byId = Object.fromEntries(S.armors.map(x => [x.id, x]));
   const typeName = id => S.types.find(t => t.id === id).name;
   const rows = a.results.slice(0, MAX_ALL_ROWS);
-  $("table").innerHTML = `<table><thead><tr><th title="Augments of this piece and option until this result (1 = the next one)">Rolls</th><th>Armor · option</th><th>Defense</th><th>Slots</th><th>Resistances</th><th>Skills</th></tr></thead><tbody>` +
+  $("table").innerHTML = `<table><thead><tr><th title="${esc(tr("Augments of this piece and option until this result (1 = the next one)"))}">${esc(tr("Rolls"))}</th><th>${esc(tr("Armor · option"))}</th><th>${esc(tr("Defense"))}</th><th>${esc(tr("Slots"))}</th><th>${esc(tr("Resistances"))}</th><th>${esc(tr("Skills"))}</th></tr></thead><tbody>` +
     rows.map(e => {
       const arm = byId[e.armor] || { name: e.armor, part: 0, rarity: "?" };
-      return `<tr class="match click" data-goto="${e.armor}:${e.type}" title="Open this piece">
+      return `<tr class="match click" data-goto="${e.armor}:${e.type}" title="${esc(tr("Open this piece"))}">
         <td class="n">${e.n.toLocaleString()}</td>
-        <td class="arm">${mask(PARTS[arm.part], "var(--gold)", PARTS[arm.part])} <span class="nm">${esc(arm.name)}</span>
+        <td class="arm">${mask(PARTS[arm.part], "var(--gold)", partLabel(arm.part))} <span class="nm">${esc(arm.name)}</span>
           <span class="muted"> R${arm.rarity}</span>${arm.count ? ` <span class="own">✓</span>` : ""}
           <div class="opt">${esc(typeName(e.type))}</div>
-          <div class="base" title="Slots and skills the piece already has"><span class="bslots">${(arm.slots || []).map(l => slot(l, false)).join("")}</span>${(arm.skills || []).map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} ${s.level}</span>`).join("")}</div></td>${rowCells(e.row, ws)}</tr>`;
+          <div class="base" title="${esc(tr("Slots and skills the piece already has"))}"><span class="bslots">${(arm.slots || []).map(l => slot(l, false)).join("")}</span>${(arm.skills || []).map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} ${s.level}</span>`).join("")}</div></td>${rowCells(e.row, ws)}</tr>`;
     }).join("") + `</tbody></table>` +
-    (a.results.length > MAX_ALL_ROWS ? `<div class="empty">Showing the closest ${MAX_ALL_ROWS} of ${a.results.length.toLocaleString()} results.</div>` : "");
+    (a.results.length > MAX_ALL_ROWS ? `<div class="empty">${esc(tr("Showing the closest {shown} of {total} results.", { shown: MAX_ALL_ROWS, total: a.results.length.toLocaleString() }))}</div>` : "");
 }
 
 document.addEventListener("click", e => {
@@ -1257,6 +1311,10 @@ $("lang").addEventListener("change", async () => {
   S.talMethods = await api().talisman_methods(); syncTalUi();
   await loadHunter();
 });
+$("uiLang").addEventListener("change", async () => {
+  await api().save_settings({ uiLang: $("uiLang").value });
+  location.reload();
+});
 $("gamedir").addEventListener("click", async () => { if (await api().choose_game_dir()) location.reload(); });
 
 /* ---- ranking tab: presets ------------------------------------------------------------------------- */
@@ -1264,41 +1322,41 @@ let presetPick, rankByPick, saveTimer = null;
 const P = { builtin: [], user: [], skills: [], defaultSlots: [7, 8, 9, 12] };
 const allPresets = () => P.builtin.concat(P.user);
 const currentPreset = () => allPresets().find(p => p.id === S.settings.preset) || allPresets()[0];
-const RANK_BY = [
-  { value: "score", text: "Best piece after the augment", html: "Best piece after the augment" },
-  { value: "gain", text: "Best augment (gain)", html: "Best augment (gain over the piece)" },
+const RANK_BY = () => [
+  { value: "score", text: tr("Best piece after the augment"), html: tr("Best piece after the augment") },
+  { value: "gain", text: tr("Best augment (gain)"), html: tr("Best augment (gain over the piece)") },
 ];
 
 function setupRanking() {
-  presetPick = makePicker($("presetpick"), { search: true, placeholder: "Choose a preset…",
+  presetPick = makePicker($("presetpick"), { search: true, placeholder: tr("Choose a preset…"),
     onChange: v => { S.settings.preset = v; api().save_settings({ preset: v }); renderPreset(); rankStale(); } });
   rankByPick = makePicker($("rankby"), { onChange: v => { S.settings.rankBy = v; api().save_settings({ rankBy: v }); renderRankTable(); } });
-  rankByPick.setItems(RANK_BY, S.settings.rankBy === "gain" ? "gain" : "score");
-  $("pnew").addEventListener("click", () => addPreset({ name: "New preset", weights: {}, slots: [0, 0, 0, 0], defense: 0 }));
+  rankByPick.setItems(RANK_BY(), S.settings.rankBy === "gain" ? "gain" : "score");
+  $("pnew").addEventListener("click", () => addPreset({ name: tr("New preset"), weights: {}, slots: [0, 0, 0, 0], defense: 0 }));
   $("pclone").addEventListener("click", () => {
     const p = currentPreset();
-    addPreset({ name: p.name + " (copy)", weights: { ...p.weights }, slots: [...p.slots], defense: p.defense || 0 });
+    addPreset({ name: tr("{name} (copy)", { name: p.name }), weights: { ...p.weights }, slots: [...p.slots], defense: p.defense || 0 });
   });
   $("pdelete").addEventListener("click", () => {
     const p = currentPreset();
-    if (p.builtin || !confirm(`Delete the preset "${p.name}"?`)) return;
+    if (p.builtin || !confirm(tr('Delete the preset "{name}"?', { name: p.name }))) return;
     P.user = P.user.filter(x => x.id !== p.id);
     S.settings.preset = allPresets()[0].id; api().save_settings({ preset: S.settings.preset });
     savePresets(); renderPresetPicker(); renderPreset(); rankStale();
   });
   $("pexport").addEventListener("click", async () => {
     const text = await api().preset_export(currentPreset());
-    openModal("Export preset", text, "Copy", async () => { await copyText($("modaltext")); $("modalnote").textContent = "Copied to the clipboard."; },
-      "Copy this text to share the preset or keep a backup.");
+    openModal(tr("Export preset"), text, tr("Copy"), async () => { await copyText($("modaltext")); $("modalnote").textContent = tr("Copied to the clipboard."); },
+      tr("Copy this text to share the preset or keep a backup."));
   });
-  $("pimport").addEventListener("click", () => openModal("Import preset", "", "Import", async () => {
+  $("pimport").addEventListener("click", () => openModal(tr("Import preset"), "", tr("Import"), async () => {
     const r = await api().preset_import($("modaltext").value);
     if (r.error) { $("modalnote").textContent = r.error; return; }
     addPreset(r.preset);
     closeModal();
-    status(r.unknown.length ? `Preset imported; ${r.unknown.length} line(s) not recognised: ${r.unknown.slice(0, 3).join(" | ")}` : "Preset imported.");
-  }, "Paste a preset exported by this app (or edited by hand: \"skill Attack Boost = 10\")."));
-  $("presetname").addEventListener("input", () => editPreset(p => { p.name = $("presetname").value || "Unnamed preset"; }, false));
+    status(r.unknown.length ? tr("Preset imported; {count} line(s) not recognised: {lines}", { count: r.unknown.length, lines: r.unknown.slice(0, 3).join(" | ") }) : tr("Preset imported."));
+  }, tr("Paste a preset exported by this app (or edited by hand: \"skill Attack Boost = 10\").")));
+  $("presetname").addEventListener("input", () => editPreset(p => { p.name = $("presetname").value || tr("Unnamed preset"); }, false));
   $("presetname").addEventListener("change", renderPresetPicker);
   ["sw0", "sw1", "sw2", "sw3"].forEach((id, i) => $(id).addEventListener("input", () => editPreset(p => { p.slots[i] = num($(id).value); })));
   $("dw").addEventListener("input", () => editPreset(p => { p.defense = num($("dw").value); }));
@@ -1347,7 +1405,7 @@ async function loadPresets() {
 
 function renderPresetPicker() {
   presetPick.setItems(allPresets().map(p => ({ value: p.id, text: p.name,
-    html: `<span>${esc(p.name)}</span>${p.builtin ? `<span class="hint">built-in</span>` : ""}` })), S.settings.preset);
+    html: `<span>${esc(p.name)}</span>${p.builtin ? `<span class="hint">${esc(tr("built-in"))}</span>` : ""}` })), S.settings.preset);
 }
 
 function renderPreset() {
@@ -1357,8 +1415,8 @@ function renderPreset() {
   $("dw").value = p.defense || 0; $("dw").disabled = ro;
   $("pdelete").disabled = ro; $("pdelete").style.opacity = ro ? .45 : 1;
   const n = Object.values(p.weights).filter(w => w).length;
-  $("presetnote").innerHTML = (ro ? "Built-in preset (read-only): <b>Clone</b> it to change weights. " : "")
-    + `${n} weighted skills. Weights count per skill level on the piece after the augment; losing a skill loses its weight.`;
+  $("presetnote").innerHTML = (ro ? tr("Built-in preset (read-only): <b>Clone</b> it to change weights. ") : "")
+    + tr("{count} weighted skills. Weights count per skill level on the piece after the augment; losing a skill loses its weight.", { count: n });
   renderPresetSkills();
 }
 
@@ -1370,13 +1428,13 @@ function renderPresetSkills() {
     .sort((a, b) => (p.weights[b.id] || 0) - (p.weights[a.id] || 0) || a.name.localeCompare(b.name));
   $("pskills").innerHTML = list.map(s => {
     const w = p.weights[s.id] || 0;
-    return `<div class="pskill ${ro ? "ro" : ""}" title="${esc(s.name)}: up to Lv${s.max}${s.qurious ? ", qurious can add it" : ", qurious never adds it"}">
+    return `<div class="pskill ${ro ? "ro" : ""}" title="${esc(tr("{name}: up to Lv{max}{qurious}", { name: s.name, max: s.max, qurious: s.qurious ? tr(", qurious can add it") : tr(", qurious never adds it") }))}">
       ${skillIcon(s.color, s.name)}
       <div style="min-width:0"><div class="nm">${esc(s.name)}</div><div class="tier">${esc(s.tierLabel)}</div></div>
       <input type="number" step="0.5" data-skill="${s.id}" value="${w}" class="${w ? "set" : ""}" ${ro ? "disabled" : ""}>
-      ${ro ? "" : `<button class="reset" data-tierw="${s.id}" data-w="${s.tierWeight}" title="Use the default weight of this tier">= ${s.tierWeight}</button>`}
+      ${ro ? "" : `<button class="reset" data-tierw="${s.id}" data-w="${s.tierWeight}" title="${esc(tr("Use the default weight of this tier"))}">= ${s.tierWeight}</button>`}
     </div>`;
-  }).join("") || `<div class="empty">No skill matches.</div>`;
+  }).join("") || `<div class="empty">${esc(tr("No skill matches."))}</div>`;
 }
 
 function addPreset(src) {
@@ -1432,26 +1490,25 @@ async function startRank() {
   S.rank = { byKey: {}, pieces: ids.length, streams: r.streams.length, depth: r.depth, total: 0, done: false, stale: false,
     preset: currentPreset().name, weights: { ...currentPreset().weights }, filtered: filtering() };
   startPolling({ kind: "rank", since: 0, streams: r.streams });
-  status(`Ranking the next ${r.depth} rolls of every augment option on ${ids.length} pieces…`);
+  status(tr("Ranking the next {depth} rolls of every augment option on {pieces} pieces…", { depth: r.depth, pieces: ids.length }));
   showMode();
 }
 
 function renderRankHead() {
   const n = listedArmors().length, p = currentPreset(), r = S.rank;
-  let note = `Scores the next rolls of every augment option on the listed pieces with the preset's weights and keeps the
+  let note = tr(`Scores the next rolls of every augment option on the listed pieces with the preset's weights and keeps the
     best roll of each piece and option. <b>Score</b> = the piece after the augment (its own skills, gains and losses, slots);
-    <b>Gain</b> = how much the augment adds or removes. Click a row to open that piece.`;
-  if (filtering()) note += ` Only rolls that pass the filters below are ranked (skill levels count the piece's own skills).`;
-  if (r && r.stale) note += ` <b style="color:var(--gold)">Preset or pieces changed: press Rank again.</b>`;
-  $("head").innerHTML = `<span class="big">Ranking</span><span class="rar">${esc(p.name)}</span><span class="rar">${n} pieces</span>
+    <b>Gain</b> = how much the augment adds or removes. Click a row to open that piece.`);
+  if (filtering()) note += ` ${esc(tr("Only rolls that pass the filters below are ranked (skill levels count the piece's own skills)."))}`;
+  if (r && r.stale) note += ` <b style="color:var(--gold)">${esc(tr("Preset or pieces changed: press Rank again."))}</b>`;
+  $("head").innerHTML = `<span class="big">${esc(tr("Ranking"))}</span><span class="rar">${esc(p.name)}</span><span class="rar">${esc(tr("{count} pieces", { count: n }))}</span>
     <div class="note">${note}</div>`;
 }
 
-const SHORT_TYPES = { 0: "Augment", 3: "Stability", 1: "Skills+", 2: "Slots+" };
 const rankTypes = () => S.settings.rankTypes || S.types.map(t => t.id);
 function renderRankTypes() {
   const on = new Set(rankTypes());
-  $("rtypes").innerHTML = S.types.map(t => `<span class="chip ${on.has(t.id) ? "on" : ""}" data-rtype="${t.id}" title="${esc(t.name)}">${esc(SHORT_TYPES[t.id] || t.name)}</span>`).join("");
+  $("rtypes").innerHTML = S.types.map(tp => `<span class="chip ${on.has(tp.id) ? "on" : ""}" data-rtype="${tp.id}" title="${esc(tp.name)}">${esc(TYPE_SHORT(tp.name))}</span>`).join("");
 }
 function toggleRankType(id) {
   const on = new Set(rankTypes());
@@ -1473,7 +1530,7 @@ const minScore = () => { const v = parseFloat(String($("rminscore").value).repla
 
 function renderRankTable() {
   const r = S.rank;
-  if (!r) { $("table").innerHTML = `<div class="empty">Pick a preset on the left, then press <b>Rank</b>.</div>`; return; }
+  if (!r) { $("table").innerHTML = `<div class="empty">${tr("Pick a preset on the left, then press <b>Rank</b>.")}</div>`; return; }
   if (r.error) { $("table").innerHTML = `<div class="empty" style="color:var(--down)">${esc(r.error)}</div>`; return; }
   const by = S.settings.rankBy === "gain" ? "gain" : "score";
   // Rank = position by the "Rank by" value over every result; the min score and the column sort
@@ -1486,10 +1543,10 @@ function renderRankTable() {
     .sort((a, b) => (val(a) - val(b)) * sort.dir || a.rank - b.rank);
   const rows = shown.slice(0, MAX_ALL_ROWS);
   if (!rows.length) {
-    const why = !r.done && !ranked.length ? "Ranking…"
-      : ranked.length ? `No result has a score of ${min} or more.`
-      : r.filtered ? `No roll passes the filters in the next ${r.depth.toLocaleString()} rolls of the listed pieces.`
-      : "Nothing to rank.";
+    const why = !r.done && !ranked.length ? tr("Ranking…")
+      : ranked.length ? tr("No result has a score of {min} or more.", { min })
+      : r.filtered ? tr("No roll passes the filters in the next {depth} rolls of the listed pieces.", { depth: r.depth.toLocaleString() })
+      : tr("Nothing to rank.");
     $("table").innerHTML = `<div class="empty">${why}</div>`;
     return;
   }
@@ -1498,29 +1555,29 @@ function renderRankTable() {
   const typeName = id => S.types.find(t => t.id === id).name;
   const fmt = v => (Math.round(v * 10) / 10).toLocaleString();
   const th = (key, label, title, align) => `<th class="click" data-rsort="${key}" title="${esc(title)}"${align ? ` style="text-align:${align}"` : ""}>${label}${sort.key === key ? (sort.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
-  $("table").innerHTML = `<table><thead><tr>${th("rank", "Rank", `Position by ${by}; click to sort`)}`
-    + th("score", "Score", "The piece after the augment; click to sort", "right")
-    + th("gain", "Gain", "What the augment adds or removes; click to sort", "right")
-    + th("n", "Rolls", "Augments of this piece and option until this result (1 = the next one); click to sort")
-    + `<th>Armor · option</th><th>Defense</th><th>Slots</th><th>Resistances</th><th>Skills</th></tr></thead><tbody>` +
+  $("table").innerHTML = `<table><thead><tr>${th("rank", esc(tr("Rank")), tr("Position by {by}; click to sort", { by: tr(by === "gain" ? "Gain" : "Score") }))}`
+    + th("score", esc(tr("Score")), tr("The piece after the augment; click to sort"), "right")
+    + th("gain", esc(tr("Gain")), tr("What the augment adds or removes; click to sort"), "right")
+    + th("n", esc(tr("Rolls")), tr("Augments of this piece and option until this result (1 = the next one); click to sort"))
+    + `<th>${esc(tr("Armor · option"))}</th><th>${esc(tr("Defense"))}</th><th>${esc(tr("Slots"))}</th><th>${esc(tr("Resistances"))}</th><th>${esc(tr("Skills"))}</th></tr></thead><tbody>` +
     rows.map(e => {
       const arm = byId[e.armor] || { name: e.armor, part: 0, rarity: "?", skills: [] };
-      const skills = e.row.skills.map(s => `<span class="sk ${r.weights[s.id] ? "wanted" : ""}" title="${r.weights[s.id] ? "weight " + r.weights[s.id] : "not in the preset"}">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span>${signed(s.v)}</span>`).join("");
-      return `<tr class="click" data-goto="${e.armor}:${e.type}" title="Open this piece">
+      const skills = e.row.skills.map(s => `<span class="sk ${r.weights[s.id] ? "wanted" : ""}" title="${esc(r.weights[s.id] ? tr("weight {weight}", { weight: r.weights[s.id] }) : tr("not in the preset"))}">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span>${signed(s.v)}</span>`).join("");
+      return `<tr class="click" data-goto="${e.armor}:${e.type}" title="${esc(tr("Open this piece"))}">
         <td class="n">${e.rank}</td><td class="sc">${fmt(e.score)}</td>
         <td class="gn"><span class="${e.gain > 0 ? "pos" : e.gain < 0 ? "neg" : "zero"}">${e.gain > 0 ? "+" : ""}${fmt(e.gain)}</span></td>
         <td class="n">${e.n.toLocaleString()}</td>
-        <td class="arm">${mask(PARTS[arm.part], "var(--gold)", PARTS[arm.part])} <span class="nm">${esc(arm.name)}</span>
+        <td class="arm">${mask(PARTS[arm.part], "var(--gold)", partLabel(arm.part))} <span class="nm">${esc(arm.name)}</span>
           <span class="muted"> R${arm.rarity}</span>${arm.count ? ` <span class="own">✓</span>` : ""}
           <div class="opt">${esc(typeName(e.type))}</div>
-          <div class="base" title="Slots and skills the piece already has"><span class="bslots">${(arm.slots || []).map(l => slot(l, false)).join("")}</span>${(arm.skills || []).map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} ${s.level}</span>`).join("")}</div></td>
-        <td>${img(e.row.def < 0 ? "defense_down" : "defense", "Defense", e.row.def ? "" : "off")} ${signed(e.row.def)}</td>
+          <div class="base" title="${esc(tr("Slots and skills the piece already has"))}"><span class="bslots">${(arm.slots || []).map(l => slot(l, false)).join("")}</span>${(arm.skills || []).map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} ${s.level}</span>`).join("")}</div></td>
+        <td>${img(e.row.def < 0 ? "defense_down" : "defense", tr("Defense"), e.row.def ? "" : "off")} ${signed(e.row.def)}</td>
         <td class="slots">${e.row.slots.map(x => slot(x.lv, x.up)).join("")}</td>
-        <td>${e.row.res.map((v, k) => `<span class="res">${img(ELEMENTS[k], ELEMENTS[k], v ? "" : "off")}${signed(v)}</span>`).join("")}</td>
+        <td>${e.row.res.map((v, k) => `<span class="res">${img(ELEMENTS[k], elementLabel(k), v ? "" : "off")}${signed(v)}</span>`).join("")}</td>
         <td class="skills">${skills}</td></tr>`;
     }).join("") + `</tbody></table>`
-    + (shown.length > MAX_ALL_ROWS ? `<div class="empty">Showing ${MAX_ALL_ROWS} of ${shown.length.toLocaleString()} piece/option results.</div>` : "")
-    + (min !== null && shown.length < ranked.length ? `<div class="empty">${(ranked.length - shown.length).toLocaleString()} results below score ${min} hidden.</div>` : "");
+    + (shown.length > MAX_ALL_ROWS ? `<div class="empty">${esc(tr("Showing {shown} of {total} piece/option results.", { shown: MAX_ALL_ROWS, total: shown.length.toLocaleString() }))}</div>` : "")
+    + (min !== null && shown.length < ranked.length ? `<div class="empty">${esc(tr("{count} results below score {min} hidden.", { count: (ranked.length - shown.length).toLocaleString(), min }))}</div>` : "");
 }
 
 /* ---- talismans tab: melding pot ------------------------------------------------------------------- */
@@ -1545,11 +1602,11 @@ async function setupTalismans() {
   S.settings.talFilter = { s1: { ...TAL_DEFAULT_FILTER.s1, ...(f.s1 || {}) }, s2: { ...TAL_DEFAULT_FILTER.s2, ...(f.s2 || {}) },
     slots: Array.isArray(f.slots) ? f.slots : [0, 0, 0] };
   talMethodPick = makePicker($("talmethod"), { onChange: v => { S.settings.talMethod = v; syncTalUi(); runTal(); } });
-  talTargetPick = makePicker($("taltarget"), { search: true, placeholder: "Pick a skill…", onChange: v => {
+  talTargetPick = makePicker($("taltarget"), { search: true, placeholder: tr("Pick a skill…"), onChange: v => {
     S.settings.talTargets = { ...(S.settings.talTargets || {}), [talMethod().id]: v }; runTal(); } });
   talPresetPick = makePicker($("talpreset"), { search: true, onChange: v => {
     S.settings.talPreset = v; api().save_settings({ talPreset: v }); runTal(); } });
-  talSkillPicks = ["s1", "s2"].map(k => makePicker($("tal" + k), { search: true, placeholder: "any skill", onChange: v => {
+  talSkillPicks = ["s1", "s2"].map(k => makePicker($("tal" + k), { search: true, placeholder: tr("any skill"), onChange: v => {
     setTalFilter({ [k]: { id: v, level: 1 } }); syncTalUi(); } }));
   talLevelPicks = ["s1", "s2"].map(k => makePicker($("tal" + k + "lv"), { onChange: v => setTalFilter({ [k]: { ...TF()[k], level: v } }) }));
   talSlotPicks = [0, 1, 2].map(i => makePicker($("talslot" + i), {
@@ -1573,16 +1630,16 @@ async function setupTalismans() {
 function syncTalUi() {
   const m = talMethod();
   talMethodPick.setItems(S.talMethods.map(x => ({ value: x.id, text: x.name,
-    html: `<span>${esc(x.name)}</span><span class="hint">${x.targeted ? "pick a skill" : "random"}</span>` })), m.id);
+    html: `<span>${esc(x.name)}</span><span class="hint">${esc(x.targeted ? tr("pick a skill") : tr("random"))}</span>` })), m.id);
   $("taltarget").style.display = $("taltargetlabel").style.display = m.targeted ? "" : "none";
   if (m.targeted) talTargetPick.setItems(m.targets.map(t => ({ value: t.id, text: t.name,
-    html: `${skillIcon(t.color, t.name)}<span>${esc(t.name)}</span><span class="hint">${t.pickRate}% · grade ${t.grade}</span>` })), talTarget(m));
+    html: `${skillIcon(t.color, t.name)}<span>${esc(t.name)}</span><span class="hint">${esc(tr("{rate}% · grade {grade}", { rate: t.pickRate, grade: t.grade }))}</span>` })), talTarget(m));
   talPresetPick.setItems(allPresets().map(p => ({ value: p.id, text: p.name, html: `<span>${esc(p.name)}</span>` })), talPreset().id);
   const f = TF();
   ["s1", "s2"].forEach((k, i) => {
-    talSkillPicks[i].setItems([{ value: null, text: "any skill", html: `<span class="muted">any skill</span>` }]
+    talSkillPicks[i].setItems([{ value: null, text: tr("any skill"), html: `<span class="muted">${esc(tr("any skill"))}</span>` }]
       .concat(S.skills.map(s => ({ value: s.id, text: s.name, html: `${skillIcon(s.color, s.name)}<span>${esc(s.name)}</span>`
-        + (m.possible.includes(s.id) ? "" : `<span class="hint">never with this method</span>`) }))), f[k].id);
+        + (m.possible.includes(s.id) ? "" : `<span class="hint">${esc(tr("never with this method"))}</span>`) }))), f[k].id);
     const sk = S.skills.find(s => s.id === f[k].id);
     talLevelPicks[i].setItems([...Array(sk ? sk.max : 1).keys()].map(j => ({ value: j + 1, text: "Lv" + (j + 1), html: `<span>≥ Lv ${j + 1}</span>` })), f[k].level || 1);
     $("tal" + k + "lv").style.display = sk ? "" : "none";
@@ -1608,14 +1665,15 @@ async function runTal() {
   const n = Math.max(1, Math.min(TAL_MAX_COUNT, parseInt($("talcount").value) || 1000));
   $("talcount").value = n;
   const seq = ++talSeq, t0 = performance.now();
-  status(`Simulating ${n.toLocaleString()} talismans…`);
+  status(tr("Simulating {n} talismans…", { n: n.toLocaleString() }));
   if (S.tal) S.tal.busy = true;
   renderTalHead();
   const r = await api().talisman_predict(m.id, talTarget(m), n, talPreset(), TF(), talSort());
   if (seq !== talSeq) return;  // a newer request replaced this one
   S.tal = r.error ? { error: r.error } : r;
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
-  status(r.error || `${r.scanned.toLocaleString()} talismans of ${m.name} simulated in ${secs} s (${r.engine} engine), as the save is now.`);
+  status(r.error || tr("{scanned} talismans of {method} simulated in {secs} s ({engine} engine), as the save is now.",
+    { scanned: r.scanned.toLocaleString(), method: m.name, secs, engine: r.engine }));
   renderTalHead(); renderTalTable();
 }
 
@@ -1623,25 +1681,25 @@ function renderTalHead() {
   const m = talMethod();
   if (!m) return;
   const t = m.targeted ? m.targets.find(x => x.id === talTarget(m)) : null;
-  let note = `<b>Talisman</b> 1 is the next talisman this method makes, 2 the one after, and so on, however many
+  let note = tr(`<b>Talisman</b> 1 is the next talisman this method makes, 2 the one after, and so on, however many
     talismans each meld gives or which materials you use: every method has its own sequence in the save, and only
     melding with that method moves it. Reload the save after melding. <b>Score</b>: skills and slots weighted by the
     preset (like the Ranking tab); <b>Rank</b>: its place by score among all the simulated talismans (equal scores
     share a rank). <b>Perfection</b>: skill and
-    slot levels against the best talisman with the same skills (100% = god charm).`;
-  if (t && t.pickRate < 100) note += ` The skill you pick sticks ${t.pickRate}% of the time; otherwise a random skill takes its place (marked <i>missed</i>).`;
-  if (m.id === 11) note += ` Cyclus replaces a second skill equal to the picked one in a way the save cannot tell (marked <i>?</i>).`;
+    slot levels against the best talisman with the same skills (100% = god charm).`);
+  if (t && t.pickRate < 100) note += ` ${tr("The skill you pick sticks {rate}% of the time; otherwise a random skill takes its place (marked <i>missed</i>).", { rate: t.pickRate })}`;
+  if (m.id === 11) note += ` ${tr("Cyclus replaces a second skill equal to the picked one in a way the save cannot tell (marked <i>?</i>).")}`;
   const f = TF();
   for (const w of [f.s1, f.s2]) {
-    if (w.id !== null && !m.possible.includes(w.id)) note += ` <b style="color:var(--down)">${esc((S.skills.find(s => s.id === w.id) || {}).name || "")} never comes out of this method.</b>`;
+    if (w.id !== null && !m.possible.includes(w.id)) note += ` <b style="color:var(--down)">${esc(tr("{name} never comes out of this method.", { name: (S.skills.find(s => s.id === w.id) || {}).name || "" }))}</b>`;
   }
-  if (S.tal && S.tal.busy) note += ` <b style="color:var(--gold)">Simulating…</b>`;
+  if (S.tal && S.tal.busy) note += ` <b style="color:var(--gold)">${esc(tr("Simulating…"))}</b>`;
   else if (S.tal && S.tal.talismans && talFiltering()) {
-    note += S.tal.matches ? ` <b style="color:var(--up)">${S.tal.matches.toLocaleString()} of the next ${S.tal.scanned.toLocaleString()} talismans match; the first is talisman ${S.tal.first.toLocaleString()}.</b>`
-      : ` <b style="color:var(--down)">None of the next ${S.tal.scanned.toLocaleString()} talismans matches: raise the number of talismans.</b>`;
+    note += S.tal.matches ? ` <b style="color:var(--up)">${esc(tr("{matches} of the next {scanned} talismans match; the first is talisman {first}.", { matches: S.tal.matches.toLocaleString(), scanned: S.tal.scanned.toLocaleString(), first: S.tal.first.toLocaleString() }))}</b>`
+      : ` <b style="color:var(--down)">${esc(tr("None of the next {scanned} talismans matches: raise the number of talismans.", { scanned: S.tal.scanned.toLocaleString() }))}</b>`;
   }
   $("head").innerHTML = `<span class="big">${esc(m.name)}</span>
-    ${t ? `<span class="sk">${skillIcon(t.color, t.name)}<span>${esc(t.name)}</span></span><span class="rar">${t.pickRate}% · grade ${t.grade}</span>` : `<span class="rar">random skills</span>`}
+    ${t ? `<span class="sk">${skillIcon(t.color, t.name)}<span>${esc(t.name)}</span></span><span class="rar">${esc(tr("{rate}% · grade {grade}", { rate: t.pickRate, grade: t.grade }))}</span>` : `<span class="rar">${esc(tr("random skills"))}</span>`}
     <div class="note">${note}</div>`;
 }
 
@@ -1651,36 +1709,37 @@ function perfCell(t) {
   const l1 = t.skills[0] ? t.skills[0].level : 0, l2 = t.skills[1] ? t.skills[1].level : 0;
   const sl = t.slots.reduce((a, b) => a + b, 0);
   const hue = Math.round(120 * t.perfection);  // red → yellow → green
-  const tip = `Skill 1 Lv${l1} of ${b1} · Skill 2 Lv${l2} of ${b2} · slot levels ${sl} of ${bs}`;
+  const tip = tr("Skill 1 Lv{level} of {max} · Skill 2 Lv{level2} of {max2} · slot levels {slots} of {slotsMax}",
+    { level: l1, max: b1, level2: l2, max2: b2, slots: sl, slotsMax: bs });
   const seg = (v, max) => max ? `<span class="pseg" style="--f:${Math.round(100 * v / max)}%"></span>` : "";
   return `<div class="perf" title="${tip}">
     <div class="pbar"><span style="width:${p}%;background:hsl(${hue} 70% 45%)"></span></div>
-    ${p >= 100 ? `<span class="god">GOD</span>` : `<span class="pct">${p}%</span>`}
+    ${p >= 100 ? `<span class="god">${esc(tr("GOD"))}</span>` : `<span class="pct">${p}%</span>`}
     <div class="psegs">${seg(l1, b1)}${seg(l2, b2)}${seg(sl, bs)}</div></div>`;
 }
 
 function renderTalTable() {
   const r = S.tal;
-  if (!r) { $("table").innerHTML = `<div class="empty">Simulating…</div>`; return; }
+  if (!r) { $("table").innerHTML = `<div class="empty">${esc(tr("Simulating…"))}</div>`; return; }
   if (r.error) { $("table").innerHTML = `<div class="empty" style="color:var(--down)">${esc(r.error)}</div>`; return; }
   const f = TF(), rows = r.talismans;   // already filtered and sorted by the engine
-  if (!rows.length) { $("table").innerHTML = `<div class="empty">None of the next ${r.scanned.toLocaleString()} talismans matches.</div>`; return; }
+  if (!rows.length) { $("table").innerHTML = `<div class="empty">${esc(tr("None of the next {scanned} talismans matches.", { scanned: r.scanned.toLocaleString() }))}</div>`; return; }
   const sort = talSort();
   const wanted = new Set([f.s1.id, f.s2.id].filter(x => x !== null));
   const cell = s => s ? `<span class="sk ${wanted.has(s.id) ? "wanted" : ""}">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span> <b style="color:var(--gold)">Lv${s.level}</b></span>` : `<span class="muted">—</span>`;
   const th = (key, label, title, align) => `<th class="click" data-tsort="${key}" title="${esc(title)}"${align ? ` style="text-align:${align}"` : ""}>${label}${sort.key === key ? (sort.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
   const shown = rows;
-  $("table").innerHTML = `<table><thead><tr>${th("n", "Talisman", "Talismans this method makes until this one (1 = the next one); click to sort")}`
-    + th("rank", "Rank", "Place by score among all the simulated talismans; click to sort")
-    + th("score", "Score", "Skills and slots weighted by the preset; click to sort", "right")
-    + th("perfection", "Perfection", "Skill and slot levels against the best talisman with the same skills; click to sort")
-    + `<th>Skill 1</th><th>Skill 2</th><th>Slots</th><th>Note</th></tr></thead><tbody>` +
+  $("table").innerHTML = `<table><thead><tr>${th("n", esc(tr("Talisman")), tr("Talismans this method makes until this one (1 = the next one); click to sort"))}`
+    + th("rank", esc(tr("Rank")), tr("Place by score among all the simulated talismans; click to sort"))
+    + th("score", esc(tr("Score")), tr("Skills and slots weighted by the preset; click to sort"), "right")
+    + th("perfection", esc(tr("Perfection")), tr("Skill and slot levels against the best talisman with the same skills; click to sort"))
+    + `<th>${esc(tr("Skill 1"))}</th><th>${esc(tr("Skill 2"))}</th><th>${esc(tr("Slots"))}</th><th>${esc(tr("Note"))}</th></tr></thead><tbody>` +
     shown.map(t => `<tr><td class="n">${t.n.toLocaleString()}</td><td class="n">${t.rank.toLocaleString()}</td>
       <td class="sc">${t.score.toLocaleString()}</td><td>${perfCell(t)}</td>
-      <td>${cell(t.skills[0])}</td><td>${t.unsure ? `<span class="muted" title="Replaced in a way the save cannot predict">? (replaced)</span>` : cell(t.skills[1])}</td>
+      <td>${cell(t.skills[0])}</td><td>${t.unsure ? `<span class="muted" title="${esc(tr("Replaced in a way the save cannot predict"))}">${esc(tr("? (replaced)"))}</span>` : cell(t.skills[1])}</td>
       <td class="slots">${t.slots.map(l => slot(l, false)).join("")}</td>
-      <td class="muted">${t.missed ? "missed: random skill 1" : ""}</td></tr>`).join("") + `</tbody></table>`
-    + (r.matches > rows.length ? `<div class="empty">Showing the first ${rows.length.toLocaleString()} of ${r.matches.toLocaleString()} talismans for this sort; sort or filter to see others.</div>` : "");
+      <td class="muted">${t.missed ? esc(tr("missed: random skill 1")) : ""}</td></tr>`).join("") + `</tbody></table>`
+    + (r.matches > rows.length ? `<div class="empty">${esc(tr("Showing the first {shown} of {total} talismans for this sort; sort or filter to see others.", { shown: rows.length.toLocaleString(), total: r.matches.toLocaleString() }))}</div>` : "");
 }
 
 /* ---- inventory tab: the armor and talismans in the box, ranked --------------------------------------- */
@@ -1722,38 +1781,41 @@ function setupInventory() {
 
 function syncInvUi() {
   const view = invView(), part = S.settings.invPart ?? -1;
-  $("invviews").innerHTML = [["armor", "Armor"], ["talismans", "Talismans"]].map(([v, l]) =>
-    `<span class="chip ${view === v ? "on" : ""}" data-invview="${v}">${l}</span>`).join("");
-  $("invparts").innerHTML = `<span class="chip ${part < 0 ? "on" : ""}" data-invpart="-1">All</span>` +
-    PARTS.map((p, i) => `<span class="chip ${part === i ? "on" : ""}" data-invpart="${i}" title="${p}">${mask(p, "var(--gold)", p)}</span>`).join("");
+  $("invviews").innerHTML = [["armor", tr("Armor")], ["talismans", tr("Talismans")]].map(([v, l]) =>
+    `<span class="chip ${view === v ? "on" : ""}" data-invview="${v}">${esc(l)}</span>`).join("");
+  $("invparts").innerHTML = `<span class="chip ${part < 0 ? "on" : ""}" data-invpart="-1">${esc(tr("All"))}</span>` +
+    PARTS.map((p, i) => `<span class="chip ${part === i ? "on" : ""}" data-invpart="${i}" title="${esc(partLabel(i))}">${mask(p, "var(--gold)", partLabel(i))}</span>`).join("");
   $("invparts").style.display = $("invaugwrap").style.display = view === "armor" ? "" : "none";
   invPresetPick.setItems(allPresets().map(p => ({ value: p.id, text: p.name, html: `<span>${esc(p.name)}</span>` })), invPreset().id);
 }
 
 async function loadInventory() {
-  status("Reading the box…");
+  status(tr("Reading the box…"));
   const r = await api().inventory(invPreset());
   S.inv = r;
-  status(r.error || `${r.armors.length} armor pieces and ${r.talismans.length} talismans in the box, as the save is now.`);
+  status(r.error || tr("{armor} armor pieces and {talismans} talismans in the box, as the save is now.",
+    { armor: r.armors.length, talismans: r.talismans.length }));
   renderInvHead(); renderInvTable();
 }
 
 function renderInvHead() {
   const r = S.inv;
-  const n = r && !r.error ? (invView() === "armor" ? `${r.armors.length} armor pieces (${r.armors.filter(a => a.augmented).length} with qurious)` : `${r.talismans.length} talismans`) : "";
+  const n = r && !r.error ? (invView() === "armor"
+    ? tr("{count} armor pieces ({qurious} with qurious)", { count: r.armors.length, qurious: r.armors.filter(a => a.augmented).length })
+    : tr("{count} talismans", { count: r.talismans.length })) : "";
   const note = invView() === "armor"
-    ? `Every armor piece in your box, with its qurious augments applied (changes in green / red). <b>Score</b>: its skills
+    ? tr(`Every armor piece in your box, with its qurious augments applied (changes in green / red). <b>Score</b>: its skills
        and slots weighted by the preset, like the Ranking tab (defense is not counted); <b>Rank</b>: its place among all
-       your armor, <b>Part rank</b> among your pieces of the same part (equal scores share a rank).`
-    : `Every talisman in your box. <b>Score</b>: skills and slots weighted by the preset; <b>Rank</b>: its place among your
+       your armor, <b>Part rank</b> among your pieces of the same part (equal scores share a rank).`)
+    : tr(`Every talisman in your box. <b>Score</b>: skills and slots weighted by the preset; <b>Rank</b>: its place among your
        talismans; <b>Perfection</b>: skill and slot levels against the best talisman any melding method can make with the
-       same skills (<b>Best from</b>; 100% = god charm).`;
-  $("head").innerHTML = `<span class="big">Inventory</span>${n ? `<span class="rar">${n}</span>` : ""}<div class="note">${note}</div>`;
+       same skills (<b>Best from</b>; 100% = god charm).`);
+  $("head").innerHTML = `<span class="big">${esc(tr("Inventory"))}</span>${n ? `<span class="rar">${esc(n)}</span>` : ""}<div class="note">${note}</div>`;
 }
 
 function renderInvTable() {
   const r = S.inv;
-  if (!r) { $("table").innerHTML = `<div class="empty">Reading the box…</div>`; return; }
+  if (!r) { $("table").innerHTML = `<div class="empty">${esc(tr("Reading the box…"))}</div>`; return; }
   if (r.error) { $("table").innerHTML = `<div class="empty" style="color:var(--down)">${esc(r.error)}</div>`; return; }
   const q = $("invfilter").value.trim().toLowerCase(), sort = invSort();
   const th = (key, label, title, align) => `<th class="click" data-isort="${key}" title="${esc(title)}"${align ? ` style="text-align:${align}"` : ""}>${label}${sort.key === key ? (sort.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
@@ -1767,30 +1829,30 @@ function renderInvTable() {
     const part = S.settings.invPart ?? -1;
     const rows = r.armors.filter(a => (part < 0 || a.part === part) && (!S.settings.invAugOnly || a.augmented)
       && (!q || a.name.toLowerCase().includes(q) || a.skills.some(s => s.name.toLowerCase().includes(q)))).sort(cmp);
-    if (!rows.length) { $("table").innerHTML = `<div class="empty">No armor piece matches.</div>`; return; }
-    $("table").innerHTML = `<table><thead><tr>${th("rank", "Rank", "Place by score among all your armor")}`
-      + th("partRank", "Part rank", "Place by score among your pieces of the same part")
-      + th("score", "Score", "Skills and slots weighted by the preset", "right")
-      + th("name", "Armor", "Sort by name")
-      + `<th>Qurious defense</th><th>Slots</th><th>Qurious resistances</th><th>Skills</th></tr></thead><tbody>`
+    if (!rows.length) { $("table").innerHTML = `<div class="empty">${esc(tr("No armor piece matches."))}</div>`; return; }
+    $("table").innerHTML = `<table><thead><tr>${th("rank", esc(tr("Rank")), tr("Place by score among all your armor"))}`
+      + th("partRank", esc(tr("Part rank")), tr("Place by score among your pieces of the same part"))
+      + th("score", esc(tr("Score")), tr("Skills and slots weighted by the preset"), "right")
+      + th("name", esc(tr("Armor")), tr("Sort by name"))
+      + `<th>${esc(tr("Qurious defense"))}</th><th>${esc(tr("Slots"))}</th><th>${esc(tr("Qurious resistances"))}</th><th>${esc(tr("Skills"))}</th></tr></thead><tbody>`
       + rows.map(a => `<tr><td class="n">${a.rank}</td><td class="n">${a.partRank}</td><td class="sc">${a.score.toLocaleString()}</td>
-        <td class="arm">${mask(PARTS[a.part], "var(--gold)", PARTS[a.part])} <span class="nm">${esc(a.name)}</span>
-          <span class="muted"> R${a.rarity}</span>${a.augmented ? ` <span class="rar" title="Qurious crafted">qurious</span>` : ""}</td>
-        <td>${a.augmented ? `${img(a.def < 0 ? "defense_down" : "defense", "Defense", a.def ? "" : "off")} ${signed(a.def)}` : ""}</td>
+        <td class="arm">${mask(PARTS[a.part], "var(--gold)", partLabel(a.part))} <span class="nm">${esc(a.name)}</span>
+          <span class="muted"> R${a.rarity}</span>${a.augmented ? ` <span class="rar" title="${esc(tr("Qurious crafted"))}">${esc(tr("qurious"))}</span>` : ""}</td>
+        <td>${a.augmented ? `${img(a.def < 0 ? "defense_down" : "defense", tr("Defense"), a.def ? "" : "off")} ${signed(a.def)}` : ""}</td>
         <td class="slots">${a.slots.map(s => slot(s.lv, s.up)).join("")}</td>
-        <td>${a.augmented ? a.res.map((v, k) => `<span class="res">${img(ELEMENTS[k], ELEMENTS[k], v ? "" : "off")}${signed(v)}</span>`).join("") : ""}</td>
+        <td>${a.augmented ? a.res.map((v, k) => `<span class="res">${img(ELEMENTS[k], elementLabel(k), v ? "" : "off")}${signed(v)}</span>`).join("") : ""}</td>
         <td class="skills">${a.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span> <b style="color:var(--gold)">${s.level ? "Lv" + s.level : ""}</b>${delta(s.delta)}</span>`).join("")}</td></tr>`).join("")
       + `</tbody></table>`;
     return;
   }
   const rows = r.talismans.filter(t => !q || t.skills.some(s => s.name.toLowerCase().includes(q)))
     .map(t => ({ ...t, name: t.skills[0] ? t.skills[0].name : "" })).sort(cmp);
-  if (!rows.length) { $("table").innerHTML = `<div class="empty">No talisman matches.</div>`; return; }
+  if (!rows.length) { $("table").innerHTML = `<div class="empty">${esc(tr("No talisman matches."))}</div>`; return; }
   const cell = s => s ? `<span class="sk">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span> <b style="color:var(--gold)">Lv${s.level}</b></span>` : `<span class="muted">—</span>`;
-  $("table").innerHTML = `<table><thead><tr>${th("rank", "Rank", "Place by score among your talismans")}`
-    + th("score", "Score", "Skills and slots weighted by the preset", "right")
-    + th("perfection", "Perfection", "Skill and slot levels against the best talisman with the same skills")
-    + th("name", "Skill 1", "Sort by skill 1") + `<th>Skill 2</th><th>Slots</th><th>Best from</th></tr></thead><tbody>`
+  $("table").innerHTML = `<table><thead><tr>${th("rank", esc(tr("Rank")), tr("Place by score among your talismans"))}`
+    + th("score", esc(tr("Score")), tr("Skills and slots weighted by the preset"), "right")
+    + th("perfection", esc(tr("Perfection")), tr("Skill and slot levels against the best talisman with the same skills"))
+    + th("name", esc(tr("Skill 1")), tr("Sort by skill 1")) + `<th>${esc(tr("Skill 2"))}</th><th>${esc(tr("Slots"))}</th><th>${esc(tr("Best from"))}</th></tr></thead><tbody>`
     + rows.map(t => `<tr><td class="n">${t.rank}</td><td class="sc">${t.score.toLocaleString()}</td><td>${perfCell(t)}</td>
       <td>${cell(t.skills[0])}</td><td>${cell(t.skills[1])}</td>
       <td class="slots">${t.slots.map(l => slot(l, false)).join("")}</td><td class="muted">${esc(t.method)}</td></tr>`).join("")
@@ -1817,9 +1879,11 @@ function sharpnessBar(sharp) {
   if (!sharp) return `<span class="muted">—</span>`;
   const level = Math.max(0, Math.min(5, +$("weaponhandicraft").value || 0));
   const values = sharp.levels[level], color = values.findLastIndex(value => value > 0);
-  const summary = `${level === 0 ? "Base" : "Handicraft Lv" + level}: ${SHARP_NAMES[color]} ${values[color]} (${values.reduce((a,b) => a + b, 0)} total)`;
+  const summary = tr("{level}: {color} {value} ({total} total)", {
+    level: level === 0 ? tr("Base") : tr("Handicraft Lv{n}", { n: level }),
+    color: tr(SHARP_NAMES[color]), value: values[color], total: values.reduce((a, b) => a + b, 0) });
   return `<div class="sharpwrap" role="img" aria-label="${esc(summary)}" title="${esc(summary)}"><div class="sharpbar">${values.map((value, color) =>
-    `<span class="sharpseg" style="width:${value / 4}%;background:${SHARP_COLORS[color]}" title="${SHARP_NAMES[color]}: ${value}"></span>`).join("")}</div></div>`;
+    `<span class="sharpseg" style="width:${value / 4}%;background:${SHARP_COLORS[color]}" title="${esc(tr(SHARP_NAMES[color]))}: ${value}"></span>`).join("")}</div></div>`;
 }
 
 function weaponElements(w) {
@@ -1828,9 +1892,9 @@ function weaponElements(w) {
 }
 function setupWeaponReference() {
   const c = S.weaponCatalog;
-  $("weaponelement").innerHTML = `<option value="-1">All</option>` + c.elements.map((name, i) => `<option value="${i}">${esc(name)}</option>`).join("");
-  $("weaponrarity").innerHTML = `<option value="0">All</option>` + Array.from({length:10}, (_, i) => `<option value="${i + 1}">R${i + 1}</option>`).join("");
-  $("weaponhandicraft").innerHTML = Array.from({length:6}, (_, i) => `<option value="${i}">${i === 0 ? "Base" : "Lv" + i}</option>`).join("");
+  $("weaponelement").innerHTML = `<option value="-1">${esc(tr("All"))}</option>` + c.elements.map((name, i) => `<option value="${i}">${esc(name)}</option>`).join("");
+  $("weaponrarity").innerHTML = `<option value="0">${esc(tr("All"))}</option>` + Array.from({length:10}, (_, i) => `<option value="${i + 1}">R${i + 1}</option>`).join("");
+  $("weaponhandicraft").innerHTML = Array.from({length:6}, (_, i) => `<option value="${i}">${i === 0 ? esc(tr("Base")) : "Lv" + i}</option>`).join("");
 }
 function weaponFilteredRows() {
   const query = $("weaponsearch").value.trim().toLocaleLowerCase(), element = +$("weaponelement").value, rarity = +$("weaponrarity").value;
@@ -1855,7 +1919,7 @@ function weaponTree(rows) {
   }
   let html = all.filter(w => !map.has(w.parent)).map(w => node(w)).join("");
   html += all.filter(w => visible.has(w.id) && !emitted.has(w.id)).map(w => node(w)).join("");
-  return html || `<span class="muted">No matching weapons.</span>`;
+  return html || `<span class="muted">${esc(tr("No matching weapons."))}</span>`;
 }
 function weaponSortValue(w, key) {
   if (key !== "elementValue") return w[key] ?? 0;
@@ -1868,28 +1932,28 @@ function renderWeaponReference() {
   if (!S.weaponCatalog) return;
   const view = WV(), rows = weaponFilteredRows(), byId = new Map(S.weaponCatalog.weapons.map(w => [w.id, w]));
   $("weaponcategories").innerHTML = S.weaponCatalog.types.map(t => `<button class="chip ${view.type === t.id ? "on" : ""}" data-wtype="${t.id}">${mask("weapon" + t.id, "var(--gold)", t.name)} ${esc(t.name)}</button>`).join("");
-  $("weaponcount").textContent = `${rows.length} weapons`;
+  $("weaponcount").textContent = tr("{count} weapons", { count: rows.length });
   rows.sort((a,b) => {
     const av = weaponSortValue(a, view.sort), bv = weaponSortValue(b, view.sort);
     return (typeof av === "string" ? av.localeCompare(bv) : av - bv) * view.dir || a.sort - b.sort;
   });
   const th = (key, text) => `<th data-wsort="${key}">${text}${view.sort === key ? view.dir > 0 ? " ▲" : " ▼" : ""}</th>`;
-  $("table").innerHTML = `<div class="weaponlayout"><aside class="weapontree" aria-label="Weapon upgrade tree">${weaponTree(rows)}</aside><div class="weaponmain">
-    <div class="weaponlistwrap"><table class="weaponlist"><thead><tr>${th("sort", "#")}${th("name", "Weapon")}${th("rarity", "Rare")}${th("attack", "Attack")}${th("elementValue", "Element/status")}${th("affinity", "Affinity")}${th("defense", "Def.")}<th>Slots</th><th>Rampage</th><th>Sharpness · ${+$("weaponhandicraft").value ? "Handicraft Lv" + $("weaponhandicraft").value : "Base"}</th><th>Forge</th><th>Upgrade</th></tr></thead><tbody>${rows.map(w =>
-    `<tr data-weapon="${w.id}" class="${view.selected === w.id ? "on" : ""}"><td>${w.sort}</td><td class="wname">${mask("weapon" + w.type, "var(--gold)", w.name)} ${esc(w.name)}</td><td>${w.rarity}</td><td>${w.attack ?? "—"}</td><td>${weaponElements(w)}</td><td>${w.affinity ?? "—"}%${w.chaosAffinity != null ? " / " + w.chaosAffinity + "%" : ""}</td><td>${w.defense || "—"}</td><td>${w.slots.filter(Boolean).map(lv => slot(lv, false)).join("") || "—"}</td><td>${(w.rampageSlots || []).map(lv => slot(lv, false)).join("") || "—"}</td><td>${sharpnessBar(weaponSharpness(w))}</td><td>${w.forge ? w.forge.price.toLocaleString() + " z" : "—"}</td><td>${w.upgrade ? w.upgrade.price.toLocaleString() + " z" : "—"}</td></tr>`).join("") || `<tr><td colspan="12">No weapons match these filters.</td></tr>`}</tbody></table></div>
-    <div id="weapondetail" class="weapondetail">${view.selected && byId.has(view.selected) ? weaponDetail(byId.get(view.selected), byId) : `<span class="muted">Select a weapon in the tree or table to see its materials and weapon-specific details.</span>`}</div></div></div>`;
+  $("table").innerHTML = `<div class="weaponlayout"><aside class="weapontree" aria-label="${esc(tr("Weapon upgrade tree"))}">${weaponTree(rows)}</aside><div class="weaponmain">
+    <div class="weaponlistwrap"><table class="weaponlist"><thead><tr>${th("sort", "#")}${th("name", esc(tr("Weapon")))}${th("rarity", esc(tr("Rare")))}${th("attack", esc(tr("Attack")))}${th("elementValue", esc(tr("Element/status")))}${th("affinity", esc(tr("Affinity")))}${th("defense", esc(tr("Def.")))}<th>${esc(tr("Slots"))}</th><th>${esc(tr("Rampage"))}</th><th>${esc(tr("Sharpness · {level}", { level: +$("weaponhandicraft").value ? tr("Handicraft Lv{n}", { n: $("weaponhandicraft").value }) : tr("Base") }))}</th><th>${esc(tr("Forge"))}</th><th>${esc(tr("Upgrade"))}</th></tr></thead><tbody>${rows.map(w =>
+    `<tr data-weapon="${w.id}" class="${view.selected === w.id ? "on" : ""}"><td>${w.sort}</td><td class="wname">${mask("weapon" + w.type, "var(--gold)", w.name)} ${esc(w.name)}</td><td>${w.rarity}</td><td>${w.attack ?? "—"}</td><td>${weaponElements(w)}</td><td>${w.affinity ?? "—"}%${w.chaosAffinity != null ? " / " + w.chaosAffinity + "%" : ""}</td><td>${w.defense || "—"}</td><td>${w.slots.filter(Boolean).map(lv => slot(lv, false)).join("") || "—"}</td><td>${(w.rampageSlots || []).map(lv => slot(lv, false)).join("") || "—"}</td><td>${sharpnessBar(weaponSharpness(w))}</td><td>${w.forge ? w.forge.price.toLocaleString() + " z" : "—"}</td><td>${w.upgrade ? w.upgrade.price.toLocaleString() + " z" : "—"}</td></tr>`).join("") || `<tr><td colspan="12">${esc(tr("No weapons match these filters."))}</td></tr>`}</tbody></table></div>
+    <div id="weapondetail" class="weapondetail">${view.selected && byId.has(view.selected) ? weaponDetail(byId.get(view.selected), byId) : `<span class="muted">${esc(tr("Select a weapon in the tree or table to see its materials and weapon-specific details."))}</span>`}</div></div></div>`;
 }
 function weaponDetail(w, byId) {
   const link = id => byId.has(id) ? `<button class="btn" data-weapon="${id}">${esc(byId.get(id).name)}</button>` : "—";
-  const recipe = (label, r) => `<div><b>${label}</b>${r ? `<p>${r.price.toLocaleString()} z</p><ul>${r.materials.map(m => `<li>${esc(m.name)} ×${m.count}</li>`).join("")}${r.categoryPoints ? `<li>${esc(r.category)}: ${r.categoryPoints} points</li>` : ""}</ul>` : `<p class="muted">Not available</p>`}</div>`;
-  return `<h3>${mask("weapon" + w.type, "var(--gold)", w.name)} ${esc(w.name)} · R${w.rarity}</h3><div class="weaponfacts"><span>Attack <b>${w.attack}</b></span><span>Affinity <b>${w.affinity}%${w.chaosAffinity != null ? " / " + w.chaosAffinity + "%" : ""}</b></span><span>Defense <b>+${w.defense}</b></span><span>${weaponElements(w)}</span><span>Buy <b>${w.buyPrice ? w.buyPrice.toLocaleString() + " z" : "—"}</b></span></div>
-    ${w.description ? `<p>${esc(w.description)}</p>` : ""}${w.rampageSkills.length ? `<p>Rampage skills: ${w.rampageSkills.map(esc).join(" · ")}</p>` : ""}
-    ${w.sharpness ? `<p class="muted">Slot-unlock sharpness bonus: ${w.slotSharpnessBonus ? `+${w.slotSharpnessBonus} ${$("weaponslotbonus").checked ? "(applied)" : "(disabled)"}` : "Not applicable"}. Paid Sharpness Boost augments are separate.</p>${sharpnessBar(weaponSharpness(w))}<p class="muted small">The bar shows the selected Handicraft level. Each level adds up to 10 sharpness units; fixed maximum bars do not extend.</p>` : ""}
+  const recipe = (label, r) => `<div><b>${label}</b>${r ? `<p>${r.price.toLocaleString()} z</p><ul>${r.materials.map(m => `<li>${esc(m.name)} ×${m.count}</li>`).join("")}${r.categoryPoints ? `<li>${esc(r.category)}: ${esc(tr("{points} points", { points: r.categoryPoints }))}</li>` : ""}</ul>` : `<p class="muted">${esc(tr("Not available"))}</p>`}</div>`;
+  return `<h3>${mask("weapon" + w.type, "var(--gold)", w.name)} ${esc(w.name)} · R${w.rarity}</h3><div class="weaponfacts"><span>${esc(tr("Attack"))} <b>${w.attack}</b></span><span>${esc(tr("Affinity"))} <b>${w.affinity}%${w.chaosAffinity != null ? " / " + w.chaosAffinity + "%" : ""}</b></span><span>${esc(tr("Defense"))} <b>+${w.defense}</b></span><span>${weaponElements(w)}</span><span>${esc(tr("Buy"))} <b>${w.buyPrice ? w.buyPrice.toLocaleString() + " z" : "—"}</b></span></div>
+    ${w.description ? `<p>${esc(w.description)}</p>` : ""}${w.rampageSkills.length ? `<p>${esc(tr("Rampage skills: {skills}", { skills: w.rampageSkills.join(" · ") }))}</p>` : ""}
+    ${w.sharpness ? `<p class="muted">${esc(tr("Slot-unlock sharpness bonus: {bonus}. Paid Sharpness Boost augments are separate.", { bonus: w.slotSharpnessBonus ? tr("+{bonus} {state}", { bonus: w.slotSharpnessBonus, state: $("weaponslotbonus").checked ? tr("(applied)") : tr("(disabled)") }) : tr("Not applicable") }))}</p>${sharpnessBar(weaponSharpness(w))}<p class="muted small">${esc(tr("The bar shows the selected Handicraft level. Each level adds up to 10 sharpness units; fixed maximum bars do not extend."))}</p>` : ""}
     <div class="weaponfacts">${w.special.map(([label,value]) => `<span>${esc(label)} <b>${esc(value)}</b></span>`).join("")}</div>
-    <p>Upgrade from: ${link(w.parent)}<br>Upgrade to: ${w.children.map(link).join(" ") || "—"}${!w.hasTree ? `<br><span class="muted">No upgrade tree entry in the game data.</span>` : ""}</p>
-    ${w.progress ? `<p class="muted">Tree unlock: Village ${w.progress.village || "—"} · Hub ${w.progress.hub || "—"} · MR ${w.progress.master || "—"}</p>` : ""}
-    <div class="weaponrecipes">${recipe("Forge", w.forge)}${recipe("Upgrade", w.upgrade)}</div>
-    ${w.ammo.length ? `<details open><summary>Ammo (${w.ammo.length})</summary><table class="weaponlist"><thead><tr><th>Ammo</th><th>Capacity</th><th>Handling</th><th>Rapid fire</th></tr></thead><tbody>${w.ammo.map(a => `<tr><td>${esc(a.name)}</td><td>${a.capacity}</td><td>${esc(a.behavior)}</td><td>${a.rapid ? "Yes" : "—"}</td></tr>`).join("")}</tbody></table></details>` : ""}`;
+    <p>${esc(tr("Upgrade from: {from}", { from: "" }))}${link(w.parent)}<br>${esc(tr("Upgrade to:"))} ${w.children.map(link).join(" ") || "—"}${!w.hasTree ? `<br><span class="muted">${esc(tr("No upgrade tree entry in the game data."))}</span>` : ""}</p>
+    ${w.progress ? `<p class="muted">${esc(tr("Tree unlock: Village {village} · Hub {hub} · MR {master}", { village: w.progress.village || "—", hub: w.progress.hub || "—", master: w.progress.master || "—" }))}</p>` : ""}
+    <div class="weaponrecipes">${recipe(esc(tr("Forge")), w.forge)}${recipe(esc(tr("Upgrade")), w.upgrade)}</div>
+    ${w.ammo.length ? `<details open><summary>${esc(tr("Ammo ({count})", { count: w.ammo.length }))}</summary><table class="weaponlist"><thead><tr><th>${esc(tr("Ammo"))}</th><th>${esc(tr("Capacity"))}</th><th>${esc(tr("Handling"))}</th><th>${esc(tr("Rapid fire"))}</th></tr></thead><tbody>${w.ammo.map(a => `<tr><td>${esc(a.name)}</td><td>${a.capacity}</td><td>${esc(a.behavior)}</td><td>${a.rapid ? esc(tr("Yes")) : "—"}</td></tr>`).join("")}</tbody></table></details>` : ""}`;
 }
 $("weaponcategories").addEventListener("click", e => {
   const b = e.target.closest("[data-wtype]"); if (!b) return;
@@ -1917,21 +1981,21 @@ function renderSkillCatalog() {
   const rows = (S.catalog || []).filter(s =>
     (!$("catalogpending").checked || ["partial", "pending"].includes(s.referenceStatus))
     && [s.name, s.description, ...s.levels.flatMap(l => [l.effect, l.values || ""])].join(" ").toLocaleLowerCase().includes(query));
-  $("catalogcount").textContent = `${rows.length} of ${(S.catalog || []).length} skills`;
+  $("catalogcount").textContent = tr("{shown} of {total} skills", { shown: rows.length, total: (S.catalog || []).length });
   $("table").innerHTML = rows.length ? `<div class="skillcatalog">${rows.map(s =>
-    `<article class="skillcard"><h3>${skillIcon(s.color, s.name)}${esc(s.name)} <span class="muted small">Max Lv${s.max}</span>${(s.decorations || []).length ? `<span class="skilldecos" aria-label="${S.settings.lang?.startsWith("pt") ? "Joias disponíveis" : "Available decorations"}">${s.decorations.map(d => `<span class="skilldeco" title="${esc(`${d.name} · Slot Lv${d.slot} · ${s.name} +${d.points}`)}" aria-label="${esc(`${d.name}, slot Lv${d.slot}, ${s.name} +${d.points}`)}">${slot(d.slot, false)}</span>`).join("")}</span>` : ""}</h3>
-    <p>${esc(s.description || "Description unavailable.")}</p><ul>${s.levels.map(l =>
-      `<li><b>Level ${l.level}:</b> ${esc(l.effect || "Effect unavailable.")}${l.values ? `<span class="skillvalues"><b>${s.referenceStatus === "pending" ? (S.settings.lang?.startsWith("pt") ? "Pendente" : "Not verified") : (S.settings.lang?.startsWith("pt") ? "Valores" : "Values")}:</b> ${esc(l.values)}</span>` : ""}</li>`).join("")}</ul>
-    ${s.valuesSource ? `<span class="valuesource">${S.settings.lang?.startsWith("pt") ? "Referência dos valores" : "Values reference"}: <a href="${esc(s.valuesSource.url)}" target="_blank" rel="noopener noreferrer">${esc(s.valuesSource.name)}</a></span>` : ""}</article>`).join("")}</div>`
-    : `<div class="empty">No skills match your search.</div>`;
+    `<article class="skillcard"><h3>${skillIcon(s.color, s.name)}${esc(s.name)} <span class="muted small">${esc(tr("Max Lv{max}", { max: s.max }))}</span>${(s.decorations || []).length ? `<span class="skilldecos" aria-label="${esc(tr("Available decorations"))}">${s.decorations.map(d => `<span class="skilldeco" title="${esc(tr("{deco} · Slot Lv{slot} · {skill} +{points}", { deco: d.name, slot: d.slot, skill: s.name, points: d.points }))}" aria-label="${esc(tr("{deco}, slot Lv{slot}, {skill} +{points}", { deco: d.name, slot: d.slot, skill: s.name, points: d.points }))}">${slot(d.slot, false)}</span>`).join("")}</span>` : ""}</h3>
+    <p>${esc(s.description || tr("Description unavailable."))}</p><ul>${s.levels.map(l =>
+      `<li><b>${esc(tr("Level {level}:", { level: l.level }))}</b> ${esc(l.effect || tr("Effect unavailable."))}${l.values ? `<span class="skillvalues"><b>${esc(s.referenceStatus === "pending" ? tr("Not verified") : tr("Values"))}:</b> ${esc(l.values)}</span>` : ""}</li>`).join("")}</ul>
+    ${s.valuesSource ? `<span class="valuesource">${esc(tr("Values reference"))}: <a href="${esc(s.valuesSource.url)}" target="_blank" rel="noopener noreferrer">${esc(s.valuesSource.name)}</a></span>` : ""}</article>`).join("")}</div>`
+    : `<div class="empty">${esc(tr("No skills match your search."))}</div>`;
 }
 $("catalogfilter").addEventListener("input", renderSkillCatalog);
 $("catalogpending").addEventListener("change", renderSkillCatalog);
 
 function renderGroups() {
   const g = groupOf(S.mode);
-  $("groups").innerHTML = GROUPS.map(x => `<span class="gtab ${x.id === g.id ? "on" : ""}" data-group="${x.id}">${esc(x.name)}</span>`).join("");
-  $("modes").innerHTML = g.modes.map(([id, name]) => `<span class="mode ${id === S.mode ? "on" : ""}" data-mode="${id}">${esc(name)}</span>`).join("");
+  $("groups").innerHTML = GROUPS.map(x => `<span class="gtab ${x.id === g.id ? "on" : ""}" data-group="${x.id}">${esc(tr(x.name))}</span>`).join("");
+  $("modes").innerHTML = g.modes.map(([id, name]) => `<span class="mode ${id === S.mode ? "on" : ""}" data-mode="${id}">${esc(tr(name))}</span>`).join("");
   $("modes").style.display = g.modes.length > 1 ? "" : "none";
 }
 $("groups").addEventListener("click", e => {
@@ -1953,69 +2017,69 @@ const OWNER_NAMES = ["Weapon", "Head", "Chest", "Arms", "Waist", "Legs", "Talism
 const slotWithDeco = s => {
   const d = s.deco;
   const cls = d ? (d.extra ? "deco extra" : "deco") : "deco free";
-  const label = d ? esc(d.name) : "free";
-  return `<span class="dslot" title="${d ? `${esc(d.name)} (Lv${d.level})${d.extra ? ", extra" : ""}` : `free Lv${s.lv} slot`}">${slot(s.lv, s.up)}<span class="${cls}">${label}</span></span>`;
+  const label = d ? esc(d.name) : esc(tr("free"));
+  return `<span class="dslot" title="${d ? esc(tr("{name} (Lv{level}){extra}", { name: d.name, level: d.level, extra: d.extra ? tr(", extra") : "" })) : esc(tr("free Lv{lv} slot", { lv: s.lv }))}">${slot(s.lv, s.up)}<span class="${cls}">${label}</span></span>`;
 };
+const methodShort = name => String(name || "").replace(/^Qurious Melding—/, "").replace(/^怪异炼金术[·・—]/, "");
 function pieceSource(p) {
   if (p.kind === "roll") {
     const r = p.roll;
-    if (r.inPlan) return `<span class="src roll" title="${esc(r.typeName)} on cost ${r.cost} armor: augment #${r.n} of the saved sets' plan, which the plan spends on ${esc(r.instead)}, goes on this piece instead. It costs no extra augment and the plan stays the same">in plan · ${esc(r.typeName)} · #${r.n}</span>`
-      + (p.owned ? "" : `<span class="src craft" title="Craft a copy first">craft</span>`);
-    if (r.after) return `<span class="src roll" title="${esc(r.typeName)} on cost ${r.cost} armor: after the saved sets' plan on this sequence (${r.after.toLocaleString()} augments), the result comes on augment #${r.n}, augmenting this piece (in the order the steps give), on a copy without augments">roll ${esc(r.typeName)} · #${r.n} after plan</span>`
-      + (p.owned ? "" : `<span class="src craft" title="Craft a copy first">craft</span>`);
-    return `<span class="src roll" title="Roll ${esc(r.typeName)} on cost ${r.cost} armor: the result comes on augment #${r.n} from now, augmenting this piece (with other pieces of this sequence, in the order the steps give), on a copy without augments">roll ${esc(r.typeName)} · #${r.n}</span>`
-      + (p.owned ? "" : `<span class="src craft" title="Craft a copy first">craft</span>`);
+    const craft = p.owned ? "" : `<span class="src craft" title="${esc(tr("Craft a copy first"))}">${esc(tr("craft"))}</span>`;
+    if (r.inPlan) return `<span class="src roll" title="${esc(tr("{type} on cost {cost} armor: augment #{n} of the saved sets' plan, which the plan spends on {instead}, goes on this piece instead. It costs no extra augment and the plan stays the same", { type: r.typeName, cost: r.cost, n: r.n, instead: r.instead }))}">${esc(tr("in plan · {type} · #{n}", { type: r.typeName, n: r.n }))}</span>` + craft;
+    if (r.after) return `<span class="src roll" title="${esc(tr("{type} on cost {cost} armor: after the saved sets' plan on this sequence ({after} augments), the result comes on augment #{n}, augmenting this piece (in the order the steps give), on a copy without augments", { type: r.typeName, cost: r.cost, after: r.after.toLocaleString(), n: r.n }))}">${esc(tr("roll {type} · #{n} after plan", { type: r.typeName, n: r.n }))}</span>` + craft;
+    return `<span class="src roll" title="${esc(tr("Roll {type} on cost {cost} armor: the result comes on augment #{n} from now, augmenting this piece (with other pieces of this sequence, in the order the steps give), on a copy without augments", { type: r.typeName, cost: r.cost, n: r.n }))}">${esc(tr("roll {type} · #{n}", { type: r.typeName, n: r.n }))}</span>` + craft;
   }
-  if (p.kind === "planned") return `<span class="src plan" title="${esc(p.planned.typeName)} on cost ${p.planned.cost} armor, planned by the saved set ${esc(p.planned.sets.join(", "))}: ${p.planned.n} augments from now (see Saved sets & planner)">planned · ${esc(p.planned.typeName.replace("Augment: ", ""))} · ${p.planned.n} rolls left</span>`
-    + (p.owned ? "" : `<span class="src craft">craft</span>`);
-  if (p.kind === "owned") return `<span class="src own">${p.augmented ? "your qurious" : "yours"}</span>`;
-  return p.owned ? `<span class="src own">yours</span>` : `<span class="src craft">craft</span>`;
+  const craft = p.owned ? "" : `<span class="src craft">${esc(tr("craft"))}</span>`;
+  if (p.kind === "planned") return `<span class="src plan" title="${esc(tr("{type} on cost {cost} armor, planned by the saved set {sets}: {n} augments from now (see Saved sets & planner)", { type: p.planned.typeName, cost: p.planned.cost, sets: p.planned.sets.join(", "), n: p.planned.n }))}">${esc(tr("planned · {type} · {n} rolls left", { type: TYPE_SHORT(p.planned.typeName), n: p.planned.n }))}</span>` + craft;
+  if (p.kind === "owned") return `<span class="src own">${esc(p.augmented ? tr("your qurious") : tr("yours"))}</span>`;
+  return p.owned ? `<span class="src own">${esc(tr("yours"))}</span>` : `<span class="src craft">${esc(tr("craft"))}</span>`;
 }
 function talSource(t) {
-  if (t.kind === "roll" && t.inPlan) return `<span class="src roll" title="Talisman #${t.n} of the saved sets' plan on this melding sequence (one it melds on the way): keep it">in plan · ${esc(t.methodName.replace(/^Qurious Melding—/, ""))} · #${t.n}</span>`;
-  if (t.kind === "roll" && t.after) return `<span class="src roll" title="Meld with ${esc(t.methodName)}${t.targetName ? ", picking " + esc(t.targetName) : ""}, after the saved sets' plan on this melding sequence (${t.after.toLocaleString()} talismans): the result is talisman #${t.n}">roll ${esc(t.methodName.replace(/^Qurious Melding—/, ""))}${t.targetName ? " (" + esc(t.targetName) + ")" : ""} · #${t.n} after plan</span>`;
-  if (t.kind === "roll") return `<span class="src roll" title="Meld with ${esc(t.methodName)}${t.targetName ? ", picking " + esc(t.targetName) : ""}: the result is talisman #${t.n} from now">roll ${esc(t.methodName.replace(/^Qurious Melding—/, ""))}${t.targetName ? " (" + esc(t.targetName) + ")" : ""} · #${t.n}</span>${t.unsure ? `<span class="src craft" title="Cyclus re-picks a second skill equal to the picked one with a generator the save does not keep">2nd skill unsure</span>` : ""}`;
-  if (t.kind === "planned") return `<span class="src plan" title="Planned by the saved set ${esc(t.sets.join(", "))}: talisman #${t.n} from now of ${esc(t.methodName)}">planned · ${esc(t.methodName.replace(/^Qurious Melding—/, ""))}${t.targetName ? " (" + esc(t.targetName) + ")" : ""} · ${t.n} left</span>`;
-  return `<span class="src own">yours</span>`;
+  const pick = t.targetName ? tr(", picking {skill}", { skill: t.targetName }) : "";
+  if (t.kind === "roll" && t.inPlan) return `<span class="src roll" title="${esc(tr("Talisman #{n} of the saved sets' plan on this melding sequence (one it melds on the way): keep it", { n: t.n }))}">${esc(tr("in plan · {method} · #{n}", { method: methodShort(t.methodName), n: t.n }))}</span>`;
+  if (t.kind === "roll" && t.after) return `<span class="src roll" title="${esc(tr("Meld with {method}{pick}, after the saved sets' plan on this melding sequence ({after} talismans): the result is talisman #{n}", { method: t.methodName, pick, after: t.after.toLocaleString(), n: t.n }))}">${esc(tr("roll {method}{pick} · #{n} after plan", { method: methodShort(t.methodName), pick, n: t.n }))}</span>`;
+  if (t.kind === "roll") return `<span class="src roll" title="${esc(tr("Meld with {method}{pick}: the result is talisman #{n} from now", { method: t.methodName, pick, n: t.n }))}">${esc(tr("roll {method}{pick} · #{n}", { method: methodShort(t.methodName), pick, n: t.n }))}</span>${t.unsure ? `<span class="src craft" title="${esc(tr("Cyclus re-picks a second skill equal to the picked one with a generator the save does not keep"))}">${esc(tr("2nd skill unsure"))}</span>` : ""}`;
+  if (t.kind === "planned") return `<span class="src plan" title="${esc(tr("Planned by the saved set {sets}: talisman #{n} from now of {method}", { sets: t.sets.join(", "), n: t.n, method: t.methodName }))}">${esc(tr("planned · {method}{pick} · {n} left", { method: methodShort(t.methodName), pick, n: t.n }))}</span>`;
+  return `<span class="src own">${esc(tr("yours"))}</span>`;
 }
 function quriousCell(p) {
   const q = p && p.qurious;
   if (!q) return `<span class="muted">—</span>`;
   const bits = q.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span> ${signed(s.delta)}</span>`);
   if (q.slots) bits.push(`<span class="sk">${slot(1, true)} ${signed(q.slots)}</span>`);
-  if (q.def) bits.push(`<span class="sk">${img(q.def < 0 ? "defense_down" : "defense", "Defense")} ${signed(q.def)}</span>`);
-  q.res.forEach((v, k) => { if (v) bits.push(`<span class="res">${img(ELEMENTS[k], ELEMENTS[k])}${signed(v)}</span>`); });
-  return bits.join("") || `<span class="muted">nothing</span>`;
+  if (q.def) bits.push(`<span class="sk">${img(q.def < 0 ? "defense_down" : "defense", tr("Defense"))} ${signed(q.def)}</span>`);
+  q.res.forEach((v, k) => { if (v) bits.push(`<span class="res">${img(ELEMENTS[k], elementLabel(k))}${signed(v)}</span>`); });
+  return bits.join("") || `<span class="muted">${esc(tr("nothing"))}</span>`;
 }
 const skillList = list => list.map(s => `<span class="sk">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span> <b style="color:var(--gold)">${s.level}</b></span>`).join("");
 
 function setCard(st, opts = {}) {
   const rows = [];
-  if (st.slots[0].length) rows.push(`<tr><td class="own">${img("weapon", "Weapon")}</td><td class="pn muted">Weapon</td><td class="dslots">${st.slots[0].map(slotWithDeco).join("")}</td><td></td><td></td></tr>`);
+  if (st.slots[0].length) rows.push(`<tr><td class="own">${img("weapon", tr("Weapon"))}</td><td class="pn muted">${esc(tr("Weapon"))}</td><td class="dslots">${st.slots[0].map(slotWithDeco).join("")}</td><td></td><td></td></tr>`);
   st.pieces.forEach((p, i) => {
     const changed = opts.changed && opts.changed.includes(i) ? " changed" : "";
-    rows.push(p ? `<tr class="${changed}"><td class="own">${mask(PARTS[i], "var(--gold)", PARTS[i])}</td>
+    rows.push(p ? `<tr class="${changed}"><td class="own">${mask(PARTS[i], "var(--gold)", partLabel(i))}</td>
       <td class="pn"><span class="nm">${esc(p.name)}</span> <span class="muted">R${p.rarity}</span> ${pieceSource(p)}</td>
-      <td class="dslots">${st.slots[i + 1].map(slotWithDeco).join("") || `<span class="muted">no slots</span>`}</td>
+      <td class="dslots">${st.slots[i + 1].map(slotWithDeco).join("") || `<span class="muted">${esc(tr("no slots"))}</span>`}</td>
       <td class="skills">${skillList(p.skills)}</td><td class="skills qcell">${quriousCell(p)}</td></tr>`
-      : `<tr class="${changed}"><td class="own">${mask(PARTS[i], "var(--dim)", PARTS[i])}</td><td class="pn muted">nothing</td><td></td><td></td><td></td></tr>`);
+      : `<tr class="${changed}"><td class="own">${mask(PARTS[i], "var(--dim)", partLabel(i))}</td><td class="pn muted">${esc(tr("nothing"))}</td><td></td><td></td><td></td></tr>`);
   });
   const t = st.talisman, tch = opts.changed && opts.changed.includes(5) ? " changed" : "";
-  rows.push(t ? `<tr class="${tch}"><td class="own">${img("talisman", "Talisman")}</td><td class="pn"><span class="nm">Talisman</span> ${talSource(t)}</td>
-      <td class="dslots">${st.slots[6].map(slotWithDeco).join("") || `<span class="muted">no slots</span>`}</td><td class="skills">${skillList(t.skills)}</td><td></td></tr>`
-    : `<tr class="${tch}"><td class="own">${img("talisman", "Talisman", "off")}</td><td class="pn muted">no talisman</td><td></td><td></td><td></td></tr>`);
-  const head = opts.title !== undefined ? opts.title : (st.cost ? `${st.cost.toLocaleString()} roll${st.cost > 1 ? "s" : ""}` : "No rolls needed");
+  rows.push(t ? `<tr class="${tch}"><td class="own">${img("talisman", tr("Talisman"))}</td><td class="pn"><span class="nm">${esc(tr("Talisman"))}</span> ${talSource(t)}</td>
+      <td class="dslots">${st.slots[6].map(slotWithDeco).join("") || `<span class="muted">${esc(tr("no slots"))}</span>`}</td><td class="skills">${skillList(t.skills)}</td><td></td></tr>`
+    : `<tr class="${tch}"><td class="own">${img("talisman", tr("Talisman"), "off")}</td><td class="pn muted">${esc(tr("no talisman"))}</td><td></td><td></td><td></td></tr>`);
+  const head = opts.title !== undefined ? opts.title : (st.cost ? tr("{count} rolls", { count: st.cost.toLocaleString() }) : tr("No rolls needed"));
   const rollChips = [];
-  if (st.rolls.qurious) rollChips.push(`<span class="rar" title="Augments in total, over every sequence used">${st.rolls.qurious} qurious augment${st.rolls.qurious > 1 ? "s" : ""}</span>`);
-  if (st.rolls.talisman) rollChips.push(`<span class="rar">${st.rolls.talisman} talisman${st.rolls.talisman > 1 ? "s" : ""}</span>`);
-  const sk = st.skills.map(s => `<span class="sk ${s.wanted ? "wanted" : ""}" title="${s.wanted ? `wanted: Lv${s.wanted}` : "extra"}">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span> <b style="color:var(--gold)">${s.level}</b><span class="muted">/${s.max}</span></span>`).join("");
+  if (st.rolls.qurious) rollChips.push(`<span class="rar" title="${esc(tr("Augments in total, over every sequence used"))}">${esc(tr("{count} qurious augments", { count: st.rolls.qurious }))}</span>`);
+  if (st.rolls.talisman) rollChips.push(`<span class="rar">${esc(tr("{count} talismans", { count: st.rolls.talisman }))}</span>`);
+  const sk = st.skills.map(s => `<span class="sk ${s.wanted ? "wanted" : ""}" title="${esc(s.wanted ? tr("wanted: Lv{n}", { n: s.wanted }) : tr("extra"))}">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span> <b style="color:var(--gold)">${s.level}</b><span class="muted">/${s.max}</span></span>`).join("");
   return `<div class="setcard">
-    <div class="sethead"><span class="big">${head}</span>${opts.save !== undefined ? `<button class="btn gold" data-bsave="${opts.save}" title="Keep this set for the planner">Save set</button>` : ""}${rollChips.join("")}
-      <span>${img("defense", "Defense")} <b>${st.defense}</b></span>
-      <span title="Preset score of the skills and the free slots">Score <b style="color:var(--gold)">${st.score.toLocaleString()}</b>${st.gain !== null && st.gain !== undefined ? ` ${signed(st.gain)}` : ""}</span>
-      <span>${st.res.map((v, k) => `<span class="res">${img(ELEMENTS[k], ELEMENTS[k], v ? "" : "off")}${signed(v)}</span>`).join("")}</span>
-      ${st.free.length ? `<span class="muted">free slots ${st.free.map(l => slot(l, false)).join("")}</span>` : ""}</div>
-    <table class="settable"><thead><tr><th></th><th>Piece</th><th>Slots and decorations</th><th>Skills</th><th title="What qurious crafting changes on the piece: augments it already has, or the one to roll">Qurious</th></tr></thead><tbody>${rows.join("")}</tbody></table>
+    <div class="sethead"><span class="big">${head}</span>${opts.save !== undefined ? `<button class="btn gold" data-bsave="${opts.save}" title="${esc(tr("Keep this set for the planner"))}">${esc(tr("Save set"))}</button>` : ""}${rollChips.join("")}
+      <span>${img("defense", tr("Defense"))} <b>${st.defense}</b></span>
+      <span title="${esc(tr("Preset score of the skills and the free slots"))}">${esc(tr("Score"))} <b style="color:var(--gold)">${st.score.toLocaleString()}</b>${st.gain !== null && st.gain !== undefined ? ` ${signed(st.gain)}` : ""}</span>
+      <span>${st.res.map((v, k) => `<span class="res">${img(ELEMENTS[k], elementLabel(k), v ? "" : "off")}${signed(v)}</span>`).join("")}</span>
+      ${st.free.length ? `<span class="muted">${esc(tr("free slots"))} ${st.free.map(l => slot(l, false)).join("")}</span>` : ""}</div>
+    <table class="settable"><thead><tr><th></th><th>${esc(tr("Piece"))}</th><th>${esc(tr("Slots and decorations"))}</th><th>${esc(tr("Skills"))}</th><th title="${esc(tr("What qurious crafting changes on the piece: augments it already has, or the one to roll"))}">${esc(tr("Qurious"))}</th></tr></thead><tbody>${rows.join("")}</tbody></table>
     <div class="setskills">${sk}</div>
     ${st.steps && st.steps.length ? `<ol class="steps">${st.steps.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
   </div>`;
@@ -2023,14 +2087,14 @@ function setCard(st, opts = {}) {
 
 /* skill + level picker pair with a wanted list; used by the set builder and the optimizer */
 function wantEditor(prefix, getList, setList) {
-  const sp = makePicker($(prefix + "skill"), { search: true, placeholder: "Choose a skill…", onChange: () => levels() });
+  const sp = makePicker($(prefix + "skill"), { search: true, placeholder: tr("Choose a skill…"), onChange: () => levels() });
   const lp = makePicker($(prefix + "level"), {});
   const levels = () => {
     const s = (S.bskills || []).find(x => x.id === sp.value);
     lp.setItems([...Array(s ? s.max : 1).keys()].map(i => ({ value: i + 1, text: "Lv" + (i + 1), html: `<span>Lv ${i + 1}</span>` })), s ? s.max : 1);
   };
   const add = () => {
-    if (sp.value === null) { status("Choose a skill first."); return; }
+    if (sp.value === null) { status(tr("Choose a skill first.")); return; }
     const w = { id: sp.value, level: lp.value || 1 }, list = getList();
     setList(list.some(x => x.id === w.id) ? list.map(x => x.id === w.id ? w : x) : list.concat([w]));
   };
@@ -2044,21 +2108,21 @@ function wantEditor(prefix, getList, setList) {
     const w = getList().find(x => x.id === +c.dataset.editw);
     if (!w) return;
     sp.set(w.id); levels(); lp.set(w.level);
-    status("Change the level and press Add to update this skill.");
+    status(tr("Change the level and press Add to update this skill."));
   });
   return {
     sync() {
       sp.setItems((S.bskills || []).map(s => ({ value: s.id, text: s.name,
-        html: `${skillIcon(s.color, s.name)}<span>${esc(s.name)}</span>${s.deco ? `<span class="hint">jewel Lv${s.deco}</span>` : `<span class="hint">no jewel</span>`}` })), sp.value);
+        html: `${skillIcon(s.color, s.name)}<span>${esc(s.name)}</span>${s.deco ? `<span class="hint">${esc(tr("jewel Lv{n}", { n: s.deco }))}</span>` : `<span class="hint">${esc(tr("no jewel"))}</span>`}` })), sp.value);
       if (lp.value === null) levels();
       $(prefix + "wanted").innerHTML = getList().map(w => {
         const s = (S.bskills || []).find(x => x.id === w.id) || { name: "#" + w.id, color: 0, max: w.level };
-        return `<span class="want click" data-editw="${w.id}" title="Click to change the level">${skillIcon(s.color, s.name)}${esc(s.name)}<b style="color:var(--gold);margin-left:4px">${w.level}</b><span class="muted">/${s.max}</span><button data-unw="${w.id}" title="Remove">✕</button></span>`;
-      }).join("") || `<span class="muted">no skills yet</span>`;
+        return `<span class="want click" data-editw="${w.id}" title="${esc(tr("Click to change the level"))}">${skillIcon(s.color, s.name)}${esc(s.name)}<b style="color:var(--gold);margin-left:4px">${w.level}</b><span class="muted">/${s.max}</span><button data-unw="${w.id}" title="${esc(tr("Remove"))}">✕</button></span>`;
+      }).join("") || `<span class="muted">${esc(tr("no skills yet"))}</span>`;
     },
   };
 }
-const weaponSlotItems = () => [{ value: 0, text: "none", html: `<span class="muted">none</span>` }]
+const weaponSlotItems = () => [{ value: 0, text: tr("none"), html: `<span class="muted">${esc(tr("none"))}</span>` }]
   .concat([1, 2, 3, 4].map(l => ({ value: l, text: "Lv" + l, html: `${slot(l, false)}<span>Lv${l}</span>` })));
 const clampRolls = v => Math.max(0, Math.min(2147483647, parseInt(v) || 0));
 
@@ -2070,9 +2134,9 @@ const BS = () => S.settings.build;
 async function shareSkills(skills, weapon, weaponId = null) {
   const r = await api().skills_export(skills, weapon, weaponId);
   if (r.error) return status(r.error);
-  openModal("Share skills", r.text, "Copy", async () => {
-    await copyText($("modaltext")); $("modalnote").textContent = "Copied to the clipboard.";
-  }, "Share this text. Import skills in the Set builder restores these skill requirements and weapon slots.");
+  openModal(tr("Share skills"), r.text, tr("Copy"), async () => {
+    await copyText($("modaltext")); $("modalnote").textContent = tr("Copied to the clipboard.");
+  }, tr("Share this text. Import skills in the Set builder restores these skill requirements and weapon slots."));
 }
 let buildWant, buildWeapon, buildWeaponType, buildWeaponName, buildSort, buildPreset, buildExArmor, buildExSkill;
 function saveBuild(patch, stale = true) {
@@ -2089,13 +2153,13 @@ function setupBuilder() {
   S.settings.build = { ...BUILD_DEFAULTS, ...(S.settings.build || {}) };
   buildWant = wantEditor("b", () => BS().skills, skills => saveBuild({ skills }));
   $("bexportskills").addEventListener("click", () => shareSkills(BS().skills, BS().weapon, BS().weaponId ?? null));
-  $("bimportskills").addEventListener("click", () => openModal("Import skills", "", "Import", async () => {
+  $("bimportskills").addEventListener("click", () => openModal(tr("Import skills"), "", tr("Import"), async () => {
     const r = await api().skills_import($("modaltext").value);
     if (r.error) { $("modalnote").textContent = r.error; return; }
     const { name, bonuses, ...requirements } = r;
     saveBuild({ ...requirements, sharedName: name || "", sharedBonuses: bonuses || [] }); closeModal(); renderBuildTable();
-    status(`Imported ${r.skills.length} skills${name ? ` from "${name}"` : ""}. Press Search to find sets.`);
-  }, "Paste shared skills, or one skill per line: Attack Boost Lv7. Import replaces your wanted skills and any included weapon slots."));
+    status(tr("Imported {count} skills{name}. Press Search to find sets.", { count: r.skills.length, name: name ? tr(' from "{name}"', { name }) : "" }));
+  }, tr("Paste shared skills, or one skill per line: Attack Boost Lv7. Import replaces your wanted skills and any included weapon slots.")));
   buildWeapon = [0, 1, 2].map(i => makePicker($("bw" + i), { onChange: v => { const w = [...BS().weapon]; w[i] = v; saveBuild({ weapon: w }); } }));
   buildWeaponType = makePicker($("bweapontype"), { search: true, onChange: weaponType => {
     saveBuild({ weaponType, weaponId: null, weapon: [...(BS().manualWeapon || BS().weapon)] });
@@ -2121,14 +2185,14 @@ function setupBuilder() {
     $(id).addEventListener("change", () => { $(id).value = clampRolls($(id).value); saveBuild({ [key]: clampRolls($(id).value) }); });
   $("bsearch").addEventListener("click", runBuild);
   $("bstop").addEventListener("click", () => { api().search_stop(); $("bstop").disabled = true; });
-  buildExArmor = makePicker($("bexarmor"), { search: true, placeholder: "Armor piece…" });
-  buildExSkill = makePicker($("bexskill"), { search: true, placeholder: "Skill…" });
+  buildExArmor = makePicker($("bexarmor"), { search: true, placeholder: tr("Armor piece…") });
+  buildExSkill = makePicker($("bexskill"), { search: true, placeholder: tr("Skill…") });
   $("bexadd").addEventListener("click", () => {
-    if (buildExArmor.value === null) return status("Choose an armor piece first.");
+    if (buildExArmor.value === null) return status(tr("Choose an armor piece first."));
     if (!BS().excludeArmor.includes(buildExArmor.value)) saveBuild({ excludeArmor: BS().excludeArmor.concat([buildExArmor.value]) });
   });
   $("bavoid").addEventListener("click", () => {
-    if (buildExSkill.value === null) return status("Choose a skill first.");
+    if (buildExSkill.value === null) return status(tr("Choose a skill first."));
     if (!BS().avoidSkills.includes(buildExSkill.value)) saveBuild({ avoidSkills: BS().avoidSkills.concat([buildExSkill.value]) });
   });
   $("bexcluded").addEventListener("click", e => {
@@ -2150,10 +2214,10 @@ function setupBuilder() {
 }
 function syncBuildWeapon() {
   const b = BS();
-  buildWeaponType.setItems([{ value: null, text: "None", html: "<span>None</span>" }]
+  buildWeaponType.setItems([{ value: null, text: tr("None"), html: `<span>${esc(tr("None"))}</span>` }]
     .concat((S.bweaponTypes || []).map(t => ({ value: t.id, text: t.name, html: `<span>${esc(t.name)}</span>` }))), b.weaponType ?? null);
   const weapons = (S.bweapons || []).filter(w => w.type === b.weaponType);
-  buildWeaponName.setItems([{ value: null, text: "None", html: "<span>None</span>" }]
+  buildWeaponName.setItems([{ value: null, text: tr("None"), html: `<span>${esc(tr("None"))}</span>` }]
     .concat(weapons.map(w => ({ value: w.id, text: w.name,
       selectedHtml: `<span>${esc(w.name)}</span><span class="hint">R${w.rarity}</span>`,
       html: `<span>${esc(w.name)}</span><span class="hint">R${w.rarity}</span>${w.slots.filter(Boolean).map(lv => slot(lv, false)).join("")}` }))), b.weaponId ?? null);
@@ -2166,18 +2230,18 @@ function syncBuildUi() {
   const b = BS();
   buildWant.sync();
   $("bsharedbonus").style.display = b.sharedBonuses?.length ? "" : "none";
-  $("bsharedbonus").innerHTML = b.sharedBonuses?.length ? `Shared set bonuses (reference only; not required): ${b.sharedBonuses.map(k => {
+  $("bsharedbonus").innerHTML = b.sharedBonuses?.length ? tr("Shared set bonuses (reference only; not required): {bonuses}", { bonuses: b.sharedBonuses.map(k => {
     const s = (S.bskills || []).find(s => s.id === k.id);
     return `${esc(s?.name || "#" + k.id)} +${k.level}`;
-  }).join(" · ")}` : "";
+  }).join(" · ") }) : "";
   buildWeapon.forEach((p, i) => p.setItems(weaponSlotItems(), b.weapon[i] || 0));
   syncBuildWeapon();
-  buildSort.setItems([{ value: "defense", text: "Defense", html: `${img("defense", "Defense")}<span>Defense</span>` },
-    { value: "score", text: "Score", html: `<span>Score (preset)</span>` }], b.sortBy);
+  buildSort.setItems([{ value: "defense", text: tr("Defense"), html: `${img("defense", tr("Defense"))}<span>${esc(tr("Defense"))}</span>` },
+    { value: "score", text: tr("Score"), html: `<span>${esc(tr("Score (preset)"))}</span>` }], b.sortBy);
   buildPreset.setItems(allPresets().map(p => ({ value: p.id, text: p.name, html: `<span>${esc(p.name)}</span>` })), (allPresets().find(p => p.id === b.preset) || allPresets()[0]).id);
   $("bpreset").style.display = b.sortBy === "score" ? "" : "none";
   $("branks").innerHTML = [["low", "Low"], ["high", "High"], ["master", "Master"]].map(([r, n]) =>
-    `<span class="chip ${b.ranks.includes(r) ? "on" : ""}" data-brank="${r}">${n}</span>`).join("");
+    `<span class="chip ${b.ranks.includes(r) ? "on" : ""}" data-brank="${r}">${esc(tr(n))}</span>`).join("");
   $("bownarm").checked = b.ownedArmor; $("bowntal").checked = b.ownedTalismans; $("bowndeco").checked = b.ownedDecos; $("bplanned").checked = b.planned;
   $("bqrolls").value = b.quriousRolls; $("btrolls").value = b.talismanRolls;
   $("blimit").value = b.limit; $("bsecs").value = b.seconds;
@@ -2186,11 +2250,11 @@ function syncBuildUi() {
   buildExSkill.setItems((S.bskills || []).map(k => ({ value: k.id, text: k.name, html: `${skillIcon(k.color, k.name)}<span>${esc(k.name)}</span>` })), buildExSkill.value);
   $("bexcluded").innerHTML = b.excludeArmor.map(id => {
     const a = (S.barmors || []).find(x => x.id === id) || { name: "#" + id, part: 0 };
-    return `<span class="want">${mask(PARTS[a.part], "var(--down)", PARTS[a.part])}<s>${esc(a.name)}</s><button data-unexa="${id}" title="Use it again">✕</button></span>`;
+    return `<span class="want">${mask(PARTS[a.part], "var(--down)", partLabel(a.part))}<s>${esc(a.name)}</s><button data-unexa="${id}" title="${esc(tr("Use it again"))}">✕</button></span>`;
   }).concat(b.avoidSkills.map(id => {
     const k = (S.bskills || []).find(x => x.id === id) || { name: "#" + id, color: 0 };
-    return `<span class="want" title="No piece, talisman or decoration with this skill">${skillIcon(k.color, k.name)}<s>${esc(k.name)}</s><button data-unexs="${id}" title="Allow it again">✕</button></span>`;
-  })).join("") || `<span class="muted">nothing excluded</span>`;
+    return `<span class="want" title="${esc(tr("No piece, talisman or decoration with this skill"))}">${skillIcon(k.color, k.name)}<s>${esc(k.name)}</s><button data-unexs="${id}" title="${esc(tr("Allow it again"))}">✕</button></span>`;
+  })).join("") || `<span class="muted">${esc(tr("nothing excluded"))}</span>`;
   $("bclear").style.display = b.skills.length ? "" : "none";
 }
 let buildSeq = 0;
@@ -2204,10 +2268,10 @@ function watchProgress(el, stopBtn) {
     try { p = await api().search_progress(); } catch (e) { /* the page is busy: try again */ }
     if (!alive) return;
     if (p && p.phase) {
-      const parts = [p.stopping ? "Stopping…" : esc(p.phase) + "…"];
-      if (p.phase.startsWith("Simulating") && p.rollsTotal) parts.push(`${p.rolls.toLocaleString()} / ${p.rollsTotal.toLocaleString()} augments per piece`);
-      if (p.nodes) parts.push(`${p.nodes.toLocaleString()} combinations tried`);
-      if (p.budget) parts.push(`up to ${p.budget.toLocaleString()} rolls`);
+      const parts = [p.stopping ? tr("Stopping…") : esc(p.phaseLabel || p.phase) + "…"];
+      if (p.phase === "simulating" && p.rollsTotal) parts.push(esc(tr("{done} / {total} augments per piece", { done: p.rolls.toLocaleString(), total: p.rollsTotal.toLocaleString() })));
+      if (p.nodes) parts.push(esc(tr("{count} combinations tried", { count: p.nodes.toLocaleString() })));
+      if (p.budget) parts.push(esc(tr("up to {count} rolls", { count: p.budget.toLocaleString() })));
       parts.push(`${p.seconds}s`);
       el.innerHTML = parts.join(" · ");
     }
@@ -2218,10 +2282,10 @@ function watchProgress(el, stopBtn) {
 }
 async function runBuild() {
   const b = BS();
-  if (!b.skills.length) { status("Add at least one skill."); return; }
+  if (!b.skills.length) { status(tr("Add at least one skill.")); return; }
   const seq = ++buildSeq;
   S.build = { running: true };
-  $("bsearch").disabled = true; $("bprogress").textContent = "Searching…";
+  $("bsearch").disabled = true; $("bprogress").textContent = tr("Searching…");
   renderBuildHead(); renderBuildTable();
   const preset = allPresets().find(p => p.id === b.preset) || allPresets()[0];
   const done = watchProgress($("bprogress"), $("bstop"));
@@ -2230,51 +2294,56 @@ async function runBuild() {
   if (seq !== buildSeq) return;
   $("bsearch").disabled = false;
   S.build = { ...r, sel: 0 };
-  $("bprogress").textContent = r.error ? "" : `${r.stopped ? "stopped · " : ""}${r.seconds}s · ${r.candidates.toLocaleString()} candidates`;
+  $("bprogress").textContent = r.error ? "" : tr("{stopped}{seconds}s · {candidates} candidates", {
+    stopped: r.stopped ? tr("stopped · ") : "", seconds: r.seconds, candidates: r.candidates.toLocaleString() });
   renderBuildHead(); renderBuildTable();
 }
 function renderBuildHead() {
   const b = BS(), r = S.build;
-  let note = `Armor sets with every wanted skill. Sets that need no rolls come first (game armor to craft, your armor
+  let note = tr(`Armor sets with every wanted skill. Sets that need no rolls come first (game armor to craft, your armor
     and talismans), then (with <b>Saved sets' pieces</b>) sets with the <span class="src plan">planned</span> pieces and talismans
     of your saved sets, then the set that needs the fewest future rolls: <b>Qurious rolls</b> lets each armor piece take any of
     its next N augments of every option, <b>Talisman rolls</b> any of the next N talismans of every melding method. Only
-    the closest sets are shown (equal rolls: the best ${b.sortBy === "score" ? "score" : "defense"} first); decorations go
-    in the smallest slot that fits, so the biggest slots stay free.`;
-  if (r && r.stale) note += ` <b style="color:var(--gold)">Options changed: press Search again.</b>`;
-  if (r && r.stopped) note += ` <b style="color:var(--gold)">You stopped the search: these are the sets found so far, there may be closer ones.</b>`;
+    the closest sets are shown (equal rolls: the best {best} first); decorations go
+    in the smallest slot that fits, so the biggest slots stay free.`, { best: b.sortBy === "score" ? tr("score") : tr("defense") });
+  if (r && r.stale) note += ` <b style="color:var(--gold)">${esc(tr("Options changed: press Search again."))}</b>`;
+  if (r && r.stopped) note += ` <b style="color:var(--gold)">${esc(tr("You stopped the search: these are the sets found so far, there may be closer ones."))}</b>`;
   else if (r && r.complete === false) note += r.sets && r.sets.length
-    ? ` <b style="color:var(--gold)">The search stopped at its time limit: these are the best sets found, there may be closer ones.</b>`
-    : ` <b style="color:var(--gold)">The search stopped at its time limit before finding a set: raise the time limit, or use fewer skills or armor ranks.</b>`;
-  $("head").innerHTML = `<span class="big">Set builder</span>${b.skills.length ? `<span class="rar">${b.skills.length} skills</span>` : ""}<div class="note">${note}</div>`;
+    ? ` <b style="color:var(--gold)">${esc(tr("The search stopped at its time limit: these are the best sets found, there may be closer ones."))}</b>`
+    : ` <b style="color:var(--gold)">${esc(tr("The search stopped at its time limit before finding a set: raise the time limit, or use fewer skills or armor ranks."))}</b>`;
+  $("head").innerHTML = `<span class="big">${esc(tr("Set builder"))}</span>${b.skills.length ? `<span class="rar">${esc(tr("{count} skills", { count: b.skills.length }))}</span>` : ""}<div class="note">${note}</div>`;
 }
 function renderBuildTable() {
   const r = S.build;
-  if (!r) { $("table").innerHTML = `<div class="empty">Add the skills you want, then press Search.</div>`; return; }
-  if (r.running) { $("table").innerHTML = `<div class="empty">Searching…</div>`; return; }
+  if (!r) { $("table").innerHTML = `<div class="empty">${esc(tr("Add the skills you want, then press Search."))}</div>`; return; }
+  if (r.running) { $("table").innerHTML = `<div class="empty">${esc(tr("Searching…"))}</div>`; return; }
   if (r.error) { $("table").innerHTML = `<div class="empty" style="color:var(--down)">${esc(r.error)}</div>`; return; }
-  if (!r.sets.length && r.stopped) { $("table").innerHTML = `<div class="empty">Stopped before a set was found.</div>`; return; }
+  if (!r.sets.length && r.stopped) { $("table").innerHTML = `<div class="empty">${esc(tr("Stopped before a set was found."))}</div>`; return; }
   if (!r.sets.length && r.complete === false) {
-    $("table").innerHTML = `<div class="empty">No set found within ${BS().seconds} seconds (the search did not finish). Raise the time limit, or use fewer skills or armor ranks.</div>`;
+    $("table").innerHTML = `<div class="empty">${esc(tr("No set found within {seconds} seconds (the search did not finish). Raise the time limit, or use fewer skills or armor ranks.", { seconds: BS().seconds }))}</div>`;
     return;
   }
   if (!r.sets.length) {
     const b = BS();
-    $("table").innerHTML = `<div class="empty">No set reaches every wanted skill${b.quriousRolls || b.talismanRolls ? " within these rolls" : ""}.
-      ${b.quriousRolls || b.talismanRolls ? "Allow more rolls, " : "Allow qurious or talisman rolls, "}more armor ranks${b.ownedDecos ? ", every decoration" : ""} or fewer skills.</div>`;
+    const first = b.quriousRolls || b.talismanRolls ? tr("No set reaches every wanted skill within these rolls.")
+      : tr("No set reaches every wanted skill.");
+    const advice = b.quriousRolls || b.talismanRolls
+      ? tr("Allow more rolls, more armor ranks{suffix} or fewer skills.", { suffix: b.ownedDecos ? tr(", every decoration") : "" })
+      : tr("Allow qurious or talisman rolls, more armor ranks{suffix} or fewer skills.", { suffix: b.ownedDecos ? tr(", every decoration") : "" });
+    $("table").innerHTML = `<div class="empty">${esc(first)} ${esc(advice)}</div>`;
     return;
   }
   const sel = Math.min(r.sel || 0, r.sets.length - 1);
-  const name = (p, i) => p ? `${mask(PARTS[i], "var(--gold)", PARTS[i])}<span class="${p.kind === "roll" ? "rolled" : ""}">${esc(p.name)}</span>` : `<span class="muted">—</span>`;
-  const list = `<table class="setlist"><thead><tr><th>#</th><th style="text-align:right">Rolls</th><th style="text-align:right">Defense</th><th style="text-align:right">Score</th><th>Pieces (rolled in gold)</th><th>Talisman</th></tr></thead><tbody>`
+  const name = (p, i) => p ? `${mask(PARTS[i], "var(--gold)", partLabel(i))}<span class="${p.kind === "roll" ? "rolled" : ""}">${esc(p.name)}</span>` : `<span class="muted">—</span>`;
+  const list = `<table class="setlist"><thead><tr><th>#</th><th style="text-align:right">${esc(tr("Rolls"))}</th><th style="text-align:right">${esc(tr("Defense"))}</th><th style="text-align:right">${esc(tr("Score"))}</th><th>${esc(tr("Pieces (rolled in gold)"))}</th><th>${esc(tr("Talisman"))}</th></tr></thead><tbody>`
     + r.sets.map((s, i) => `<tr class="click ${i === sel ? "match" : ""}" data-bset="${i}"><td class="n">${i + 1}</td>
-      <td class="n">${s.tier === "planned" ? `<span class="src plan" title="With pieces of your saved sets">saved sets</span>` : s.cost ? s.cost.toLocaleString() : "none"}</td><td class="n">${s.defense}</td><td class="sc">${s.score}</td>
+      <td class="n">${s.tier === "planned" ? `<span class="src plan" title="${esc(tr("With pieces of your saved sets"))}">${esc(tr("saved sets"))}</span>` : s.cost ? s.cost.toLocaleString() : esc(tr("none"))}</td><td class="n">${s.defense}</td><td class="sc">${s.score}</td>
       <td class="pn">${s.pieces.map(name).join(" ")}</td>
       <td class="pn">${s.talisman ? (s.talisman.kind === "roll" ? `<span class="rolled">#${s.talisman.n}</span> ` : "") + s.talisman.skills.map(k => `${esc(k.name)} ${k.level}`).join(", ") : "—"}</td></tr>`).join("")
     + `</tbody></table>`;
   const cs = r.sets[sel];
-  $("table").innerHTML = setCard(cs, { save: sel, title: `Set ${sel + 1}: ${cs.tier === "planned" ? "with your saved sets' pieces" : cs.cost ? cs.cost.toLocaleString() + " rolls" : "no rolls needed"}` })
-    + `<div class="cardlabel">${r.sets.length} set${r.sets.length > 1 ? "s" : ""}, fewest rolls first: click one to see it</div>` + list;
+  $("table").innerHTML = setCard(cs, { save: sel, title: tr("Set {index}: {title}", { index: sel + 1, title: cs.tier === "planned" ? tr("with your saved sets' pieces") : cs.cost ? tr("{count} rolls", { count: cs.cost.toLocaleString() }) : tr("no rolls needed") }) })
+    + `<div class="cardlabel">${esc(tr("{count} sets, fewest rolls first: click one to see it", { count: r.sets.length }))}</div>` + list;
 }
 
 /* ---- build optimizer: the loadouts of the save, one at a time ------------------------------------------- */
@@ -2309,9 +2378,9 @@ function renderLoadList() {
   const rows = list.filter(l => !q || [l.name, l.weaponName, ...l.pieces].some(x => x && x.toLowerCase().includes(q)));
   $("loadlist").innerHTML = rows.map(l => `<div class="armor loadrow ${l.key === sel ? "sel" : ""}" data-lkey="${l.key}">
       <div class="nm">${esc(l.name)}</div>
-      ${l.weaponName ? `<div class="sub">${mask("weapon", "var(--gold)", "Weapon")}<span>${esc(l.weaponName)}</span></div>` : ""}
-      <div class="lpieces">${l.pieces.map((n, i) => `<span class="lp ${n ? "" : "none"}">${mask(PARTS[i], n ? "var(--gold)" : "var(--dim)", PARTS[i])}${n ? esc(n) : "—"}</span>`).join("")}</div>
-    </div>`).join("") || `<div class="empty">${list.length ? "No loadout matches." : "No loadouts in this save."}</div>`;
+      ${l.weaponName ? `<div class="sub">${mask("weapon", "var(--gold)", tr("Weapon"))}<span>${esc(l.weaponName)}</span></div>` : ""}
+      <div class="lpieces">${l.pieces.map((n, i) => `<span class="lp ${n ? "" : "none"}">${mask(PARTS[i], n ? "var(--gold)" : "var(--dim)", partLabel(i))}${n ? esc(n) : "—"}</span>`).join("")}</div>
+    </div>`).join("") || `<div class="empty">${esc(tr(list.length ? "No loadout matches." : "No loadouts in this save."))}</div>`;
 }
 async function loadOptimizer() {
   if (!(S.loadouts || []).length) { S.optCurrent = null; S.loadSum = []; renderLoadList(); renderOptHead(); renderOptTable(); return; }
@@ -2326,20 +2395,19 @@ async function loadOptimizer() {
 }
 function renderOptHead() {
   const c = S.optCurrent, cur = c && !c.error && c.current;
-  $("head").innerHTML = `<span class="big">${cur ? esc(cur.name) : "My Loadouts"}</span>${cur && cur.weaponName ? `<span class="muted">${esc(cur.weaponName)}</span>` : ""}
-    ${cur ? `<span class="spacer" style="flex:1"></span><button class="btn" id="lshareskills">Share skills</button><button class="btn gold" id="lagain" title="Open the Set builder with all this loadout's skills and its weapon slots">Search again</button>` : ""}
-    <div class="note">Your loadouts as they are in the save: pick one on the left to see its pieces, decorations and skills.
-    <b>Search again</b> opens the Set builder with all its skills (each at its level) and its weapon slots.</div>`;
+  $("head").innerHTML = `<span class="big">${cur ? esc(cur.name) : esc(tr("My Loadouts"))}</span>${cur && cur.weaponName ? `<span class="muted">${esc(cur.weaponName)}</span>` : ""}
+    ${cur ? `<span class="spacer" style="flex:1"></span><button class="btn" id="lshareskills">${esc(tr("Share skills"))}</button><button class="btn gold" id="lagain" title="${esc(tr("Open the Set builder with all this loadout's skills and its weapon slots"))}">${esc(tr("Search again"))}</button>` : ""}
+    <div class="note">${tr("Your loadouts as they are in the save: pick one on the left to see its pieces, decorations and skills. <b>Search again</b> opens the Set builder with all its skills (each at its level) and its weapon slots.")}</div>`;
 }
 function renderOptTable() {
   const c = S.optCurrent;
-  if (!c) { $("table").innerHTML = `<div class="empty">No loadouts found in this save.</div>`; return; }
+  if (!c) { $("table").innerHTML = `<div class="empty">${esc(tr("No loadouts found in this save."))}</div>`; return; }
   if (c.error) { $("table").innerHTML = `<div class="empty" style="color:var(--down)">${esc(c.error)}</div>`; return; }
   $("table").innerHTML = setCard(c.current, { title: esc(c.current.name) });
 }
 
 /* ---- export ------------------------------------------------------------------------------------------ */
-const FORMAT_NAMES = { wikidb: "wiki-db import", csv: "CSV", json: "JSON" };
+const FORMAT_NAMES = () => ({ wikidb: tr("wiki-db import"), csv: "CSV", json: "JSON" });
 const XS = () => S.settings.export || { kind: "talismans", fmt: "wikidb" };
 function setupExport() {
   $("xkinds").addEventListener("click", e => {
@@ -2357,11 +2425,11 @@ function setupExport() {
     S.settings.export = { ...XS(), fmt: c.dataset.xfmt };
     api().save_settings({ export: S.settings.export }); loadExport();
   });
-  $("xcopy").addEventListener("click", async () => { if ($("xtext")) { await copyText($("xtext")); status("Copied to the clipboard."); } });
+  $("xcopy").addEventListener("click", async () => { if ($("xtext")) { await copyText($("xtext")); status(tr("Copied to the clipboard.")); } });
   $("xsave").addEventListener("click", async () => {
     if (!S.export || S.export.error) return;
     const r = await api().save_text(S.export.fileName, S.export.text);
-    if (r.saved) status(`Saved ${r.saved}`);
+    if (r.saved) status(tr("Saved {path}", { path: r.saved }));
   });
 }
 function syncExportUi() {
@@ -2369,7 +2437,7 @@ function syncExportUi() {
   const k = kinds.find(y => y.kind === x.kind) || kinds[0];
   if (!k) return;
   $("xkinds").innerHTML = kinds.map(y => `<span class="chip ${y.kind === k.kind ? "on" : ""}" data-xkind="${y.kind}">${esc(y.label)}</span>`).join("");
-  $("xfmts").innerHTML = k.formats.map(f => `<span class="chip ${f === x.fmt ? "on" : ""}" data-xfmt="${f}">${FORMAT_NAMES[f]}</span>`).join("");
+  $("xfmts").innerHTML = k.formats.map(f => `<span class="chip ${f === x.fmt ? "on" : ""}" data-xfmt="${f}">${esc(FORMAT_NAMES()[f])}</span>`).join("");
 }
 async function loadExport() {
   syncExportUi();
@@ -2380,11 +2448,11 @@ async function loadExport() {
 function renderExportHead() {
   const x = XS();
   const note = x.fmt === "wikidb"
-    ? `Lines in the import format of the mhrise.wiki-db.com skill simulator (the same files MHRiseExporter writes:
-       ExportedTalismans.txt, ExportedQuriousArmors.txt). Paste them in its talisman / qurious armor import.`
-    : x.fmt === "csv" ? `One line per item, for spreadsheets.` : `Everything about each item, for other tools.`;
-  const n = S.export && !S.export.error ? `<span class="rar">${S.export.count} items</span>` : "";
-  $("head").innerHTML = `<span class="big">Export</span>${n}<div class="note">${note} Read from the save as it is now.</div>`;
+    ? tr(`Lines in the import format of the mhrise.wiki-db.com skill simulator (the same files MHRiseExporter writes:
+       ExportedTalismans.txt, ExportedQuriousArmors.txt). Paste them in its talisman / qurious armor import.`)
+    : x.fmt === "csv" ? tr("One line per item, for spreadsheets.") : tr("Everything about each item, for other tools.");
+  const n = S.export && !S.export.error ? `<span class="rar">${esc(tr("{count} items", { count: S.export.count }))}</span>` : "";
+  $("head").innerHTML = `<span class="big">${esc(tr("Export"))}</span>${n}<div class="note">${note} ${esc(tr("Read from the save as it is now."))}</div>`;
 }
 function renderExportTable() {
   const r = S.export;
@@ -2401,13 +2469,13 @@ function saveCurrentSet(st) {
   const b = BS();
   const def = b.sharedName || (b.skills.slice(0, 3).map(w => ((S.bskills || []).find(x => x.id === w.id) || { name: "#" + w.id }).name).join(" + ")
     + (b.skills.length > 3 ? ` +${b.skills.length - 3}` : ""));
-  openModal("Save set", def, "Save", async () => {
+  openModal(tr("Save set"), def, tr("Save"), async () => {
     const name = $("modaltext").value.trim();
     const r = await api().save_set(st, name, { skills: b.skills, weapon: b.weapon,
       weaponId: b.weaponId ?? null, weaponType: b.weaponType ?? null });
     S.saved = r.sets; closeModal();
-    status(`Saved "${name || "set"}": open Saved sets & planner to plan its rolls.`);
-  }, "Name of the set. The planner looks for its rolls again from the save, so it stays valid after you roll.", "line");
+    status(tr('Saved "{name}": open Saved sets & planner to plan its rolls.', { name: name || tr("set") }));
+  }, tr("Name of the set. The planner looks for its rolls again from the save, so it stays valid after you roll."), "line");
 }
 function setupPlanner() {
   $("pmake").addEventListener("click", runPlan);
@@ -2419,9 +2487,9 @@ function setupPlanner() {
     if (ex) {
       const r = await api().saved_set_skills_export(+ex.dataset.pexportskills);
       if (r.error) return status(r.error);
-      openModal("Share saved set", r.text, "Copy", async () => {
-        await copyText($("modaltext")); $("modalnote").textContent = "Copied to the clipboard.";
-      }, "Copy this set's name, skills and weapon slots. The recipient can paste it into Import skills in the Set builder.");
+      openModal(tr("Share saved set"), r.text, tr("Copy"), async () => {
+        await copyText($("modaltext")); $("modalnote").textContent = tr("Copied to the clipboard.");
+      }, tr("Copy this set's name, skills and weapon slots. The recipient can paste it into Import skills in the Set builder."));
       return;
     }
     const cs = e.target.closest("[data-csort]");
@@ -2461,7 +2529,7 @@ function setupPlanner() {
         saveBuild({ skills: q.skills, weapon: selected ? [...selected.slots] : q.weapon || [0, 0, 0],
           weaponId: selected?.id || null, weaponType: selected?.type ?? null });
         setMode("builder");
-      } else status("This set was saved without its skills.");
+      } else status(tr("This set was saved without its skills."));
       return;
     }
     const v = e.target.closest("[data-pview]");
@@ -2469,15 +2537,15 @@ function setupPlanner() {
     const d = e.target.closest("[data-pdel]");
     if (d) {
       const s = (S.saved || []).find(x => x.id === +d.dataset.pdel);
-      openModal(`Delete "${s.name}"?`, "", "Delete", async () => {
+      openModal(tr('Delete "{name}"?', { name: s.name }), "", tr("Delete"), async () => {
         S.saved = (await api().delete_set(s.id)).sets; closeModal(); renderPlanTable();
-      }, "The saved set is removed; this cannot be undone.", "none");
+      }, tr("The saved set is removed; this cannot be undone."), "none");
       return;
     }
     const n = e.target.closest("[data-pren]");
     if (n) {
       const s = (S.saved || []).find(x => x.id === +n.dataset.pren);
-      openModal("Rename set", s.name, "Rename", async () => {
+      openModal(tr("Rename set"), s.name, tr("Rename"), async () => {
         S.saved = (await api().rename_set(s.id, $("modaltext").value)).sets; closeModal(); renderPlanTable();
       }, "", "line");
     }
@@ -2510,9 +2578,9 @@ async function checkSets() {
 let planSeq = 0;
 async function runPlan() {
   const ids = (S.settings.planSel || []).filter(id => (S.saved || []).some(s => s.id === id));
-  if (!ids.length) { status("Tick at least one saved set."); return; }
+  if (!ids.length) { status(tr("Tick at least one saved set.")); return; }
   const seq = ++planSeq;
-  S.plan = { running: true }; $("pmake").disabled = true; $("pinfo").textContent = "Planning…";
+  S.plan = { running: true }; $("pmake").disabled = true; $("pinfo").textContent = tr("Planning…");
   renderPlanTable();
   const done = watchProgress($("pinfo"), $("pstop"));
   const r = await api().make_plan(ids);
@@ -2524,20 +2592,20 @@ async function runPlan() {
   renderPlanHead(); renderPlanTable();
 }
 function renderPlanHead() {
-  $("head").innerHTML = `<span class="big">Saved sets & planner</span>${(S.saved || []).length ? `<span class="rar">${S.saved.length} saved</span>` : ""}
-    <div class="note">Tick the sets you want and press <b>Make plan</b>: what to roll, in which order, from the save as it is now, and
+  $("head").innerHTML = `<span class="big">${esc(tr("Saved sets & planner"))}</span>${(S.saved || []).length ? `<span class="rar">${esc(tr("{count} saved", { count: S.saved.length }))}</span>` : ""}
+    <div class="note">${tr(`Tick the sets you want and press <b>Make plan</b>: what to roll, in which order, from the save as it is now, and
     what it costs. <b>What moves what</b>: each augment cost (10, 12 … 20) and option (Augment, Stability, Skills+, Slots+) has its own
     sequence selected by the game; some costs and options share it. Follow each route's order and the option shown on every step. Inside one sequence the order matters: every augment
     moves it by a different amount depending on what it rolls (and sometimes on the piece), so the planner walks each sequence with the
     pieces really augmented, finds every wanted augment again and picks the order that needs the fewest augments. Talismans: Qurious
-    Melding—Vigor has one sequence; Cyclus one per grade of the picked skill (C, B, A, S): every skill of that grade moves the same one.</div>`;
+    Melding—Vigor has one sequence; Cyclus one per grade of the picked skill (C, B, A, S): every skill of that grade moves the same one.`)}</div>`;
 }
 function resultCell(r) {
   const bits = r.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span> ${signed(s.delta)}</span>`);
   if (r.slots) bits.push(`<span class="sk">${slot(1, true)} ${signed(r.slots)}</span>`);
-  if (r.def) bits.push(`<span class="sk">${img(r.def < 0 ? "defense_down" : "defense", "Defense")} ${signed(r.def)}</span>`);
-  r.res.forEach((v, k) => { if (v) bits.push(`<span class="res">${img(ELEMENTS[k], ELEMENTS[k])}${signed(v)}</span>`); });
-  return bits.join("") || `<span class="muted">nothing</span>`;
+  if (r.def) bits.push(`<span class="sk">${img(r.def < 0 ? "defense_down" : "defense", tr("Defense"))} ${signed(r.def)}</span>`);
+  r.res.forEach((v, k) => { if (v) bits.push(`<span class="res">${img(ELEMENTS[k], elementLabel(k))}${signed(v)}</span>`); });
+  return bits.join("") || `<span class="muted">${esc(tr("nothing"))}</span>`;
 }
 function renderPlanTable() {
   const sel = new Set(S.settings.planSel || []);
@@ -2553,24 +2621,24 @@ function renderPlanTable() {
     return (x < y ? -1 : x > y ? 1 : a.id - b.id) * sort.dir;
   }) : (S.saved || []);
   const allOn = saved.length && saved.every(s => sel.has(s.id));
-  const th = (key, label, style = "") => `<th class="sort ${sort.key === key ? "on" : ""}" data-psort="${key}" style="${style}" title="Sort by this column (again: reverse)">${label}${sort.key === key ? (sort.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
-  let html = `<div class="cardlabel">Saved sets</div>`;
-  if (!saved.length) html += `<div class="empty">No saved sets yet: in the Set builder, press Save on a set.</div>`;
-  else html += `<table class="setlist"><thead><tr><th style="white-space:nowrap"><span class="chip ${allOn ? "on" : ""}" data-pselall title="${allOn ? "Untick every set" : "Tick every set"}">${allOn ? "✓" : "&nbsp;"}</span>
-      <span class="sort ${sort.key === "sel" ? "on" : ""}" data-psort="sel" style="cursor:pointer" title="Sort ticked sets first (again: reverse)">${sort.key === "sel" ? (sort.dir > 0 ? "▲" : "▼") : "⇅"}</span></th>
-    ${th("name", "Set")}${th("created", "Saved")}${th("cost", "Rolls then", "text-align:right")}<th title="Checked against the save as it is now: the qurious augments the planner needs for this set alone (pieces of one sequence augmented one after the other)">Now ⓘ</th><th>Pieces (rolled in gold)</th><th>Rolls it needs</th><th></th></tr></thead><tbody>`
+  const th = (key, label, style = "") => `<th class="sort ${sort.key === key ? "on" : ""}" data-psort="${key}" style="${style}" title="${esc(tr("Sort by this column (again: reverse)"))}">${label}${sort.key === key ? (sort.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
+  let html = `<div class="cardlabel">${esc(tr("Saved sets"))}</div>`;
+  if (!saved.length) html += `<div class="empty">${esc(tr("No saved sets yet: in the Set builder, press Save on a set."))}</div>`;
+  else html += `<table class="setlist"><thead><tr><th style="white-space:nowrap"><span class="chip ${allOn ? "on" : ""}" data-pselall title="${esc(tr(allOn ? "Untick every set" : "Tick every set"))}">${allOn ? "✓" : "&nbsp;"}</span>
+      <span class="sort ${sort.key === "sel" ? "on" : ""}" data-psort="sel" style="cursor:pointer" title="${esc(tr("Sort ticked sets first (again: reverse)"))}">${sort.key === "sel" ? (sort.dir > 0 ? "▲" : "▼") : "⇅"}</span></th>
+    ${th("name", esc(tr("Set")))}${th("created", esc(tr("Saved")))}${th("cost", esc(tr("Rolls then")), "text-align:right")}<th title="${esc(tr("Checked against the save as it is now: the qurious augments the planner needs for this set alone (pieces of one sequence augmented one after the other)"))}">${esc(tr("Now ⓘ"))}</th><th>${esc(tr("Pieces (rolled in gold)"))}</th><th>${esc(tr("Rolls it needs"))}</th><th></th></tr></thead><tbody>`
     + saved.map(s => {
       const st = s.set, t = s.targets;
       const needs = t.armor.map(a => `${esc(a.name)} · ${esc(S.types.find(x => x.id === a.type).name)}`)
-        .concat(t.talismans.map(x => `talisman #${x.n}`)).join("<br>") || `<span class="muted">none</span>`;
-      return `<tr class="${sel.has(s.id) ? "match" : ""}"><td><span class="chip ${sel.has(s.id) ? "on" : ""}" data-psel="${s.id}" title="Include in the plan">${sel.has(s.id) ? "✓" : "&nbsp;"}</span></td>
+        .concat(t.talismans.map(x => esc(tr("talisman #{n}", { n: x.n })))).join("<br>") || `<span class="muted">${esc(tr("none"))}</span>`;
+      return `<tr class="${sel.has(s.id) ? "match" : ""}"><td><span class="chip ${sel.has(s.id) ? "on" : ""}" data-psel="${s.id}" title="${esc(tr("Include in the plan"))}">${sel.has(s.id) ? "✓" : "&nbsp;"}</span></td>
         <td class="pn"><b>${esc(s.name)}</b></td><td class="muted">${esc(s.created)}</td><td class="n">${st.cost}</td><td>${checkCell(s)}</td>
-        <td class="pn">${st.pieces.map((p, i) => p ? `${mask(PARTS[i], "var(--gold)", PARTS[i])}<span class="${p.kind === "roll" ? "rolled" : ""}">${esc(p.name)}</span>` : "").join(" ")}</td>
+        <td class="pn">${st.pieces.map((p, i) => p ? `${mask(PARTS[i], "var(--gold)", partLabel(i))}<span class="${p.kind === "roll" ? "rolled" : ""}">${esc(p.name)}</span>` : "").join(" ")}</td>
         <td class="pn">${needs}</td>
-        <td style="white-space:nowrap"><button class="btn" data-pview="${s.id}">${S.planView === s.id ? "Hide" : "View"}</button>
-          <button class="btn" data-pagain="${s.id}" title="Open the Set builder with this set's skills and weapon slots">Search again</button>
-          <button class="btn" data-pexportskills="${s.id}" title="Copy this saved set's name, skills and weapon slots to share">Export skills</button>
-          <button class="btn" data-pren="${s.id}">Rename</button> <button class="btn" data-pdel="${s.id}">Delete</button></td></tr>`
+        <td style="white-space:nowrap"><button class="btn" data-pview="${s.id}">${esc(tr(S.planView === s.id ? "Hide" : "View"))}</button>
+          <button class="btn" data-pagain="${s.id}" title="${esc(tr("Open the Set builder with this set's skills and weapon slots"))}">${esc(tr("Search again"))}</button>
+          <button class="btn" data-pexportskills="${s.id}" title="${esc(tr("Copy this saved set's name, skills and weapon slots to share"))}">${esc(tr("Export skills"))}</button>
+          <button class="btn" data-pren="${s.id}">${esc(tr("Rename"))}</button> <button class="btn" data-pdel="${s.id}">${esc(tr("Delete"))}</button></td></tr>`
         + (S.planView === s.id ? `<tr><td colspan="8">${setCard(st, { title: esc(s.name) })}</td></tr>` : "");
     }).join("") + `</tbody></table>`;
   html += renderPlan();
@@ -2578,123 +2646,125 @@ function renderPlanTable() {
 }
 function checkCell(s) {
   const c = s.check;
-  if (S.checking && !c) return `<span class="muted">checking…</span>`;
+  if (S.checking && !c) return `<span class="muted">${esc(tr("checking…"))}</span>`;
   if (!c) return `<span class="muted">—</span>`;
   if (S.saveState && c.state && c.state !== S.saveState && !S.checking)
-    return `<span class="muted" title="Worked out before your last rolls: press Check sets to work it out again">${c.error || c.missing ? "—" : `${c.augments.toLocaleString()} augments`} (before your rolls)</span>`;
-  if (c.error) return `<span style="color:var(--down)" title="${esc(c.error)}">error</span>`;
-  if (c.missing) return `<span style="color:var(--down)" title="${c.missing} wanted result(s) do not come again from the save as it is now">${c.missing} not reachable</span>`;
+    return `<span class="muted" title="${esc(tr("Worked out before your last rolls: press Check sets to work it out again"))}">${c.error || c.missing ? "—" : esc(tr("{count} augments", { count: c.augments.toLocaleString() }))} ${esc(tr("(before your rolls)"))}</span>`;
+  if (c.error) return `<span style="color:var(--down)" title="${esc(c.error)}">${esc(tr("error"))}</span>`;
+  if (c.missing) return `<span style="color:var(--down)" title="${esc(tr("{count} wanted result(s) do not come again from the save as it is now", { count: c.missing }))}">${esc(tr("{count} not reachable", { count: c.missing }))}</span>`;
   const n = c.augments.toLocaleString();
-  if (c.together) return `<span style="color:${c.augments > c.savedAugments * 1.5 ? "var(--down)" : "inherit"}" title="Some of its pieces come inside or after the other saved sets' roadmap (the augments before them spent on another saved set's piece): counted along that roadmap, up to its last piece on each sequence${c.aloneAugments != null ? `; without the other saved sets it would need ${c.aloneAugments.toLocaleString()} augments` : ""}${c.missingAlone ? ` and ${c.missingAlone} result(s) would not come` : ""}. Plan it with the other saved sets (Make plan)">${n} augments · needs the other saved sets</span>`;
-  if (c.done && !c.augments && !c.talismans) return `<span style="color:var(--up)" title="Every rolled piece of this set is in your box">done ✓</span>`;
-  if (c.inOrder) return `<span title="The rolls come as saved">${n} augments ✓</span>`;
+  if (c.together) return `<span style="color:${c.augments > c.savedAugments * 1.5 ? "var(--down)" : "inherit"}" title="${esc(tr("Some of its pieces come inside or after the other saved sets' roadmap (the augments before them spent on another saved set's piece): counted along that roadmap, up to its last piece on each sequence{extra}. Plan it with the other saved sets (Make plan)", { extra: (c.aloneAugments != null ? tr("; without the other saved sets it would need {count} augments", { count: c.aloneAugments.toLocaleString() }) : "") + (c.missingAlone ? tr(" and {count} result(s) would not come", { count: c.missingAlone }) : "") }))}">${esc(tr("{count} augments · needs the other saved sets", { count: n }))}</span>`;
+  if (c.done && !c.augments && !c.talismans) return `<span style="color:var(--up)" title="${esc(tr("Every rolled piece of this set is in your box"))}">${esc(tr("done ✓"))}</span>`;
+  if (c.inOrder) return `<span title="${esc(tr("The rolls come as saved"))}">${esc(tr("{count} augments ✓", { count: n }))}</span>`;
   const worse = c.augments > c.savedAugments * 1.5;
-  return `<span style="color:${worse ? "var(--down)" : "var(--gold)"}" title="Saved with ${c.savedAugments.toLocaleString()} augments assuming every piece of a sequence moves it the same way; they do not, so the planner re-finds each result: ${n} augments${worse ? ". Consider Search again" : ""}">${n} augments${worse ? " ⚠" : ""}</span>`;
+  return `<span style="color:${worse ? "var(--down)" : "var(--gold)"}" title="${esc(tr("Saved with {saved} augments assuming every piece of a sequence moves it the same way; they do not, so the planner re-finds each result: {count} augments{suffix}", { saved: c.savedAugments.toLocaleString(), count: n, suffix: worse ? tr(". Consider Search again") : "" }))}">${esc(tr("{count} augments", { count: n }))}${worse ? " ⚠" : ""}</span>`;
 }
 function renderPlan() {
   const p = S.plan;
-  if (!p) return `<div class="empty">Tick sets and press Make plan.</div>`;
-  if (p.running) return `<div class="empty">Planning…</div>`;
+  if (!p) return `<div class="empty">${esc(tr("Tick sets and press Make plan."))}</div>`;
+  if (p.running) return `<div class="empty">${esc(tr("Planning…"))}</div>`;
   if (p.error) return `<div class="empty" style="color:var(--down)">${esc(p.error)}</div>`;
   const t = p.totals, m = p.materials;
   const pg = p.progress;
-  let h = `<div class="cardlabel">Plan${p.madeAt ? ` <span class="muted">made ${esc(p.madeAt)}</span>` : ""}${p.stale ? ` <b style="color:var(--gold)">(sets changed: press Make plan again)</b>` : ""}</div>`;
+  let h = `<div class="cardlabel">${esc(tr("Plan"))}${p.madeAt ? ` <span class="muted">${esc(tr("made {when}", { when: p.madeAt }))}</span>` : ""}${p.stale ? ` <b style="color:var(--gold)">${esc(tr("(sets changed: press Make plan again)"))}</b>` : ""}</div>`;
   if (pg && (p.armor.length || p.talismans.length)) {
     const all = pg.augmentsDone + pg.augmentsLeft;
-    h += `<div class="setcard"><div class="sethead"><span class="big">Progress</span>
-      <span class="pill">${pg.augmentsDone.toLocaleString()} of ${all.toLocaleString()} augments done</span>
-      <span class="muted">ticked off from the save as it is now (Reload save after rolling: no need to plan again)</span>
-      ${pg.offRoute ? `<b style="color:var(--down)">${pg.offRoute} sequence${pg.offRoute > 1 ? "s" : ""} off the plan: press Make plan again</b>` : ""}</div></div>`;
+    h += `<div class="setcard"><div class="sethead"><span class="big">${esc(tr("Progress"))}</span>
+      <span class="pill">${esc(tr("{done} of {total} augments done", { done: pg.augmentsDone.toLocaleString(), total: all.toLocaleString() }))}</span>
+      <span class="muted">${esc(tr("ticked off from the save as it is now (Reload save after rolling: no need to plan again)"))}</span>
+      ${pg.offRoute ? `<b style="color:var(--down)">${esc(tr("{count} sequences off the plan: press Make plan again", { count: pg.offRoute }))}</b>` : ""}</div></div>`;
   }
-  h += `<div class="setcard"><div class="sethead"><span class="big">Total</span>${rollsSummary(p)}</div>
+  h += `<div class="setcard"><div class="sethead"><span class="big">${esc(tr("Total"))}</span>${rollsSummary(p)}</div>
     <div class="sethead" style="background:none">
     <span>${zenny(t.zenny)}</span>
-    ${m.amber.length ? `<span title="${t.amber.toLocaleString()} Amber Essence points: any one of these (or a mix)">${amberItems(m.amber, t.amber)}</span>` : ""}
-    ${t.meldPoints ? `<span title="Any one of these (or a mix)">${t.meldPoints.toLocaleString()} melding points: ${m.meld.slice(0, 3).map(x => `<b>${x.count.toLocaleString()}</b> ${esc(x.name)}`).join(" or ")}</span>` : ""}
-    ${t.talismansUsed ? `<span>${t.talismansUsed.toLocaleString()} talismans used up (rarity 8–10)</span>` : ""}</div></div>`;
+    ${m.amber.length ? `<span title="${esc(tr("{points} Amber Essence points: any one of these (or a mix)", { points: t.amber.toLocaleString() }))}">${amberItems(m.amber, t.amber)}</span>` : ""}
+    ${t.meldPoints ? `<span title="${esc(tr("Any one of these (or a mix)"))}">${tr("{points} melding points: {items}", { points: t.meldPoints.toLocaleString(), items: m.meld.slice(0, 3).map(x => `<b>${x.count.toLocaleString()}</b> ${esc(x.name)}`).join(tr(" or ")) })}</span>` : ""}
+    ${t.talismansUsed ? `<span>${esc(tr("{count} talismans used up (rarity 8–10)", { count: t.talismansUsed.toLocaleString() }))}</span>` : ""}</div></div>`;
   const miss = p.missing.armor.length + p.missing.talismans.length;
-  if (miss) h += `<div class="empty" style="color:var(--down);padding:14px">${miss} wanted result${miss > 1 ? "s" : ""} not found again within 2,000,000 rolls from the save as it is now
-    (already rolled, or the sequence moved past it): ${p.missing.armor.map(a => esc(a.name)).concat(p.missing.talismans.map(x => "talisman")).join(", ")}.</div>`;
-  if (!p.armor.length && !p.talismans.length && !miss) h += `<div class="empty">These sets need no rolls.</div>`;
+  if (miss) h += `<div class="empty" style="color:var(--down);padding:14px">${tr("{count} wanted results not found again within 2,000,000 rolls from the save as it is now (already rolled, or the sequence moved past it): {items}.", { count: miss, items: p.missing.armor.map(a => esc(a.name)).concat(p.missing.talismans.map(x => tr("talisman"))).join(", ") })}</div>`;
+  if (!p.armor.length && !p.talismans.length && !miss) h += `<div class="empty">${esc(tr("These sets need no rolls."))}</div>`;
   let n = 0;
   // 1. craft: every piece is rolled on a new copy, the ones you have are never touched
   const copies = p.newCopies || [];
   if (copies.length || p.craft.length) {
     const total = copies.reduce((a, c) => a + c.count, 0) + p.craft.length;
-    h += `<div class="pstage"><span class="pnum">${++n}</span><div><b>Craft new copies</b><span class="muted"> · ${total} piece${total > 1 ? "s" : ""}: every roll goes on a new copy, the pieces you have and use are never touched</span></div></div>
-      <div class="setcard"><table class="settable crafttab"><thead><tr>${craftTh("part", "Part")}${craftTh("name", "Piece")}${craftTh("count", "Copies", "text-align:right")}<th>What for</th><th>Sets</th></tr></thead><tbody>`
+    h += `<div class="pstage"><span class="pnum">${++n}</span><div><b>${esc(tr("Craft new copies"))}</b><span class="muted">${esc(tr(" · {count} pieces: every roll goes on a new copy, the pieces you have and use are never touched", { count: total }))}</span></div></div>
+      <div class="setcard"><table class="settable crafttab"><thead><tr>${craftTh("part", esc(tr("Part")))}${craftTh("name", esc(tr("Piece")))}${craftTh("count", esc(tr("Copies")), "text-align:right")}<th>${esc(tr("What for"))}</th><th>${esc(tr("Sets"))}</th></tr></thead><tbody>`
       + craftRows(copies.map(c => ({ part: c.part, name: c.name, count: c.count, rarity: c.rarity, sets: c.sets,
-          why: [c.keep ? `${c.keep} to roll and keep${c.keep > 1 ? " (one per result)" : ""}` : "", c.burn ? `1 to spend augments on (its results are thrown away)` : ""].filter(Boolean).join("<br>") }))
-        .concat(p.craft.map(c => ({ part: c.part, name: c.name, count: 1, rarity: null, sets: c.sets, why: "worn as it is (no roll)" }))))
-        .map(c => `<tr><td class="ptd">${partIcon(c.part)}</td><td class="pn"><b>${esc(c.name)}</b>${c.rarity ? ` <span class="muted small">rarity ${c.rarity}</span>` : ""}</td><td class="n"><b class="big2">${c.count}</b></td>
+          why: [c.keep ? tr("{count} to roll and keep{suffix}", { count: c.keep, suffix: c.keep > 1 ? tr(" (one per result)") : "" }) : "", c.burn ? tr("1 to spend augments on (its results are thrown away)") : ""].filter(Boolean).join("<br>") }))
+        .concat(p.craft.map(c => ({ part: c.part, name: c.name, count: 1, rarity: null, sets: c.sets, why: tr("worn as it is (no roll)") }))))
+        .map(c => `<tr><td class="ptd">${partIcon(c.part)}</td><td class="pn"><b>${esc(c.name)}</b>${c.rarity ? ` <span class="muted small">${esc(tr("rarity {rarity}", { rarity: c.rarity }))}</span>` : ""}</td><td class="n"><b class="big2">${c.count}</b></td>
           <td class="pn">${c.why}</td><td class="pn muted small">${c.sets.map(esc).join(", ")}</td></tr>`).join("")
       + `</tbody></table></div>`;
   }
   // 2. armor
   if (p.armor.length) {
-    h += `<div class="pstage"><span class="pnum">${++n}</span><div><b>Augment armor</b><span class="muted"> · always on the new copies from step 1. One route per sequence: follow it left to right; sequences do not move each other, so any can go first.
-      After each piece: save in game and press Reload save: the plan ticks off what you rolled.</span></div></div>`;
+    h += `<div class="pstage"><span class="pnum">${++n}</span><div><b>${esc(tr("Augment armor"))}</b><span class="muted">${esc(tr(" · always on the new copies from step 1. One route per sequence: follow it left to right; sequences do not move each other, so any can go first. After each piece: save in game and press Reload save: the plan ticks off what you rolled."))}</span></div></div>`;
     for (const q of p.armor) {
-      h += `<div class="setcard"><div class="sethead"><span class="big">${esc(TYPE_SHORT(q.typeName))}${q.mixed ? " · follow the options on each step" : ` · cost ${q.cost}`}</span>
-        <span class="rar">${q.total.toLocaleString()} augments</span><span>${zenny(q.zenny)}</span>
-        ${q.reordered ? `<span class="src roll">order changed to get every result</span>` : ""}${seqProgress(q, "augments")}</div>
+      h += `<div class="setcard"><div class="sethead"><span class="big">${esc(TYPE_SHORT(q.typeName))}${q.mixed ? " · " + esc(tr("follow the options on each step")) : " · " + esc(tr("cost {cost}", { cost: q.cost }))}</span>
+        <span class="rar">${esc(tr("{count} augments", { count: q.total.toLocaleString() }))}</span><span>${zenny(q.zenny)}</span>
+        ${q.reordered ? `<span class="src roll">${esc(tr("order changed to get every result"))}</span>` : ""}${seqProgress(q, "augments")}</div>
         <div class="route">${routeStart()}`
-        + q.steps.map((s, i) => (isBurn(s) ? routeArrow(s.augments - 1, i, "augment") + burnNode(q, s, i) + routeArrow(1, i, "augment", "the throwaway")
+        + q.steps.map((s, i) => (isBurn(s) ? routeArrow(s.augments - 1, i, "augment") + burnNode(q, s, i) + routeArrow(1, i, "augment", tr("the throwaway"))
                                             : routeArrow(s.augments, i, "augment"))
           + routeNode(i, s.part, s.name, s.sets, s.at, stepState(q, s, i, "augments"),
             s.burnName && s.augments > 1
-              ? [`Augment <b>${esc(s.name)}</b> <b class="x">1×</b>: keep it`]
-              : [`Augment <b>${esc(s.name)}</b> <b class="x">${s.augments}×</b>${s.augments > 1 ? ": keep only the last" : ": keep it"}`],
-            resultCell(s.result), `${esc(TYPE_SHORT(S.types.find(t => t.id === s.type).name))} · cost ${s.cost} · ${zenny(s.zenny)} · rarity ${s.rarity}`)).join("")
+              ? [tr("Augment <b>{armor}</b> <b class=\"x\">1×</b>: keep it", { armor: esc(s.name) })]
+              : [tr("Augment <b>{armor}</b> <b class=\"x\">×{count}</b>{keep}", { armor: esc(s.name), count: s.augments, keep: s.augments > 1 ? tr(": keep only the last") : tr(": keep it") })],
+            resultCell(s.result), esc(tr("{type} · cost {cost} · {zenny} · rarity {rarity}", { type: TYPE_SHORT(S.types.find(t => t.id === s.type).name), cost: s.cost, zenny: zenny(s.zenny), rarity: s.rarity })))).join("")
         + `</div></div>`;
     }
   }
   // 3. talismans
   if (p.talismans.length) {
-    h += `<div class="pstage"><span class="pnum">${++n}</span><div><b>Meld talismans</b><span class="muted"> · Qurious Melding. Cyclus has one sequence per grade (C, B, A, S) of the skill you pick:
-      picking a grade C skill moves only grade C. Save in game before each line, so a wrong pick can be undone by reloading.</span></div></div>
-      <div class="setcard"><table class="settable taltab"><thead><tr><th>Sequence</th><th>Step</th><th>Meld</th><th>Pick this skill</th><th>Keep this talisman</th><th>For</th></tr></thead>`;
+    h += `<div class="pstage"><span class="pnum">${++n}</span><div><b>${esc(tr("Meld talismans"))}</b><span class="muted">${esc(tr(" · Qurious Melding. Cyclus has one sequence per grade (C, B, A, S) of the skill you pick: picking a grade C skill moves only grade C. Save in game before each line, so a wrong pick can be undone by reloading."))}</span></div></div>
+      <div class="setcard"><table class="settable taltab"><thead><tr><th>${esc(tr("Sequence"))}</th><th>${esc(tr("Step"))}</th><th>${esc(tr("Meld"))}</th><th>${esc(tr("Pick this skill"))}</th><th>${esc(tr("Keep this talisman"))}</th><th>${esc(tr("For"))}</th></tr></thead>`;
     for (const g of p.talismans) {
       const per = g.total ? g.used / g.total : 0;
       h += `<tbody class="tseq">` + g.steps.map((s, i) => `<tr>
-        ${i ? "" : `<td rowspan="${g.steps.length}" class="tseqcell"><div class="tname">${mask("talisman", "var(--gold)", "Talisman")}${esc(g.methodName.replace(/^Qurious Melding\W*/, ""))}</div>
-          ${g.gradeName ? `<span class="tgrade">grade ${g.gradeName}</span>` : ""}${seqProgress(g, "talismans") ? `<div class="small">${seqProgress(g, "talismans")}</div>` : ""}
-          <div class="muted small">${g.total.toLocaleString()} meld${g.total > 1 ? "s" : ""}${g.used ? `<br>uses ${g.used.toLocaleString()} talismans` : ""}${g.points ? `<br>${g.points.toLocaleString()} melding points` : ""}</div></td>`}
+        ${i ? "" : `<td rowspan="${g.steps.length}" class="tseqcell"><div class="tname">${mask("talisman", "var(--gold)", tr("Talisman"))}${esc(methodShort(g.methodName))}</div>
+          ${g.gradeName ? `<span class="tgrade">${esc(tr("grade {grade}", { grade: g.gradeName }))}</span>` : ""}${seqProgress(g, "talismans") ? `<div class="small">${seqProgress(g, "talismans")}</div>` : ""}
+          <div class="muted small">${esc(tr("{count} melds", { count: g.total.toLocaleString() }))}${g.used ? `<br>${esc(tr("uses {count} talismans", { count: g.used.toLocaleString() }))}` : ""}${g.points ? `<br>${esc(tr("{count} melding points", { count: g.points.toLocaleString() }))}` : ""}</div></td>`}
         <td class="n"><span class="rnum">${s.done ? "✓" : i + 1}</span>${(st => st ? `<div class="small">${st.text}</div>` : "")(stepState(g, s, i, "talismans"))}</td>
-        <td>${s.inBox ? `<b style="color:var(--up)">Already owned ✓</b>` : `<b class="tbig">${s.talismans.toLocaleString()}×</b>
-          <div class="muted small">${i ? `${s.talismans.toLocaleString()} after step ${i} · ` : ""}#${s.at.toLocaleString()} from the plan's start${per ? ` · uses ${(s.talismans * per).toLocaleString()} talismans` : ""}</div>
-          <div class="small">${s.talismans > 1 ? `keep only the last one (meld ${s.talismans.toLocaleString()})` : "keep it"}</div>`}</td>
+        <td>${s.inBox ? `<b style="color:var(--up)">${esc(tr("Already owned ✓"))}</b>` : `<b class="tbig">${s.talismans.toLocaleString()}×</b>
+          <div class="muted small">${i ? `${esc(tr("{count} after step {step}", { count: s.talismans.toLocaleString(), step: i }))} · ` : ""}${esc(tr("#{n} from the plan's start", { n: s.at.toLocaleString() }))}${per ? " · " + esc(tr("uses {count} talismans", { count: (s.talismans * per).toLocaleString() })) : ""}</div>
+          <div class="small">${esc(s.talismans > 1 ? tr("keep only the last one (meld {count})", { count: s.talismans.toLocaleString() }) : tr("keep it"))}</div>`}</td>
         <td>${s.targetName ? `<span class="sk">${skillIcon(s.targetColor, s.targetName)}<b class="nm">${esc(s.targetName)}</b></span>` : `<span class="muted">—</span>`}</td>
-        <td><div class="tcard"><div class="tchead">${mask("talisman", "var(--gold)", "Talisman")}<span class="muted small">Talisman</span></div>${s.skillRows.map(k => `<div class="sk">${skillIcon(k.color, k.name)}<span class="nm">${esc(k.name)}</span> <b style="color:var(--gold)">Lv ${k.level}</b></div>`).join("")}
+        <td><div class="tcard"><div class="tchead">${mask("talisman", "var(--gold)", tr("Talisman"))}<span class="muted small">${esc(tr("Talisman"))}</span></div>${s.skillRows.map(k => `<div class="sk">${skillIcon(k.color, k.name)}<span class="nm">${esc(k.name)}</span> <b style="color:var(--gold)">Lv ${k.level}</b></div>`).join("")}
           <div class="slots">${s.slots.map(l => slot(l, false)).join("")}</div></div></td>
         <td class="pn muted small">${s.sets.map(esc).join(", ")}</td></tr>`).join("") + `</tbody>`;
     }
     h += `</table></div>`;
   }
   if ((p.done || []).length) {
-    h += `<div class="pstage"><span class="pnum" style="background:var(--up)">✓</span><div><b>Already rolled</b><span class="muted"> · in your box with the wanted result: not looked for again</span></div></div>
+    h += `<div class="pstage"><span class="pnum" style="background:var(--up)">✓</span><div><b>${esc(tr("Already rolled"))}</b><span class="muted">${esc(tr(" · in your box with the wanted result: not looked for again"))}</span></div></div>
       <div class="setcard"><div class="steps" style="list-style:none">`
       + p.done.map(d => `<div><span style="color:var(--up)">✓</span> ${esc(d.name)} <span class="muted">(${d.sets.map(esc).join(", ")})</span></div>`).join("") + `</div></div>`;
   }
   return h;
 }
-const TYPE_SHORT = name => name.replace(/^Augment: /, "");
+const TYPE_SHORT = name => {
+  if (!name) return "";
+  const text = String(name), parts = text.split(/[·・]/);
+  if (parts.length > 1) return parts.slice(1).join("·");
+  return text.replace(/^Augment: /, "");
+};
 function rollsSummary(p) {
   // rolls per augment option (cost added when one option is planned at more than one cost), then talismans and the total
   const by = new Map();
   for (const q of p.armor) by.set(q.typeName, [...(by.get(q.typeName) || []), q]);
   const pills = [];
   for (const [name, qs] of by) {
-    if (qs.length > 1) qs.forEach(q => pills.push(`<span class="pill">${q.total.toLocaleString()} ${esc(TYPE_SHORT(name))} (cost ${q.cost})</span>`));
-    else pills.push(`<span class="pill">${qs[0].total.toLocaleString()} ${esc(TYPE_SHORT(name))}</span>`);
+    if (qs.length > 1) qs.forEach(q => pills.push(`<span class="pill">${esc(tr("{count} {type} (cost {cost})", { count: q.total.toLocaleString(), type: TYPE_SHORT(name), cost: q.cost }))}</span>`));
+    else pills.push(`<span class="pill">${esc(tr("{count} {type}", { count: qs[0].total.toLocaleString(), type: TYPE_SHORT(name) }))}</span>`);
   }
-  for (const g of p.talismans) pills.push(`<span class="pill">${g.total.toLocaleString()} ${esc(g.methodName)}${g.gradeName ? ` ${g.gradeName}` : ""} talismans</span>`);
+  for (const g of p.talismans) pills.push(`<span class="pill">${esc(tr("{count} {method}{grade} talismans", { count: g.total.toLocaleString(), method: g.methodName, grade: g.gradeName ? ` ${g.gradeName}` : "" }))}</span>`);
   const t = p.totals;
-  const total = [t.augments ? `${t.augments.toLocaleString()} augments` : "", t.talismans ? `${t.talismans.toLocaleString()} talismans` : ""].filter(Boolean).join(" + ");
-  return `<span class="rsum">${pills.join("")}<span class="pill total">total ${total || "0"}</span></span>`;
+  const total = [t.augments ? tr("{count} augments", { count: t.augments.toLocaleString() }) : "", t.talismans ? tr("{count} talismans", { count: t.talismans.toLocaleString() }) : ""].filter(Boolean).join(" + ");
+  return `<span class="rsum">${pills.join("")}<span class="pill total">${esc(tr("total {total}", { total: total || "0" }))}</span></span>`;
 }
 function amberItems(amber, points) {
-  return `${points.toLocaleString()} Amber Essence points: ` + amber.map(x => `<b>${x.count.toLocaleString()}</b> ${esc(x.name)}`).join(" or ");
+  return tr("{points} Amber Essence points: {items}", { points: points.toLocaleString(), items: amber.map(x => `<b>${x.count.toLocaleString()}</b> ${esc(x.name)}`).join(tr(" or ")) });
 }
 // "Craft new copies": sorted by part (head..legs), piece name or copies; clicking the same column again reverses it
 function craftRows(rows) {
@@ -2707,33 +2777,34 @@ function craftRows(rows) {
 }
 function craftTh(key, label, style = "") {
   const s = S.craftSort || { key: "part", dir: 1 };
-  return `<th class="sort ${s.key === key ? "on" : ""}" data-csort="${key}" style="cursor:pointer;${style}" title="Sort by this column (again: reverse)">${label}${s.key === key ? (s.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
+  return `<th class="sort ${s.key === key ? "on" : ""}" data-csort="${key}" style="cursor:pointer;${style}" title="${esc(tr("Sort by this column (again: reverse)"))}">${label}${s.key === key ? (s.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
 }
-const partIcon = part =>part != null ? mask(PARTS[part], "var(--gold)", PARTS[part], "picon") : "";
+const partIcon = part => part != null ? mask(PARTS[part], "var(--gold)", partLabel(part), "picon") : "";
 function routeStart() {
-  return `<div class="rnode start"><span class="rat">Start</span><small class="muted">the save when planned</small></div>`;
+  return `<div class="rnode start"><span class="rat">${esc(tr("Start"))}</span><small class="muted">${esc(tr("the save when planned"))}</small></div>`;
 }
 function routeArrow(k, i, what, fromText) {
-  const from = fromText || (!i ? "the save" : what === "meld" ? "the last talisman" : "the last piece");
-  return `<div class="rarrow" title="${k.toLocaleString()} ${what}${k > 1 ? "s" : ""} from ${from}"><b>+${k.toLocaleString()}</b><span class="ln">⟶</span><small>from ${from}</small></div>`;
+  const from = fromText || (!i ? tr("the save") : what === "meld" ? tr("the last talisman") : tr("the last piece"));
+  const unit = what === "meld" ? tr("melds") : tr("augments");
+  return `<div class="rarrow" title="${esc(tr("{count} {what} from {from}", { count: k.toLocaleString(), what: unit, from }))}"><b>+${k.toLocaleString()}</b><span class="ln">⟶</span><small>${esc(tr("from {from}", { from }))}</small></div>`;
 }
 // progress of one sequence of a plan made earlier (Planner.progress): done, off the plan, or how far
 function seqProgress(q, what) {
   const g = q.progress;
   if (!g) return "";
-  if (g.finished) return `<span style="color:var(--up)">done ✓</span>`;
-  if (!g.onRoute) return `<b style="color:var(--down)" title="The save is not anywhere on this route: something else was ${what === "augments" ? "augmented" : "melded"} on this sequence. The rest of it no longer holds">off the plan: press Make plan again</b>`;
-  return g.done ? `<span class="pill">${g.done.toLocaleString()} of ${q.total.toLocaleString()} done</span>` : "";
+  if (g.finished) return `<span style="color:var(--up)">${esc(tr("done ✓"))}</span>`;
+  if (!g.onRoute) return `<b style="color:var(--down)" title="${esc(tr("The save is not anywhere on this route: something else was {action} on this sequence. The rest of it no longer holds", { action: what === "augments" ? tr("augmented") : tr("melded") }))}">${esc(tr("off the plan: press Make plan again"))}</b>`;
+  return g.done ? `<span class="pill">${esc(tr("{done} of {total} done", { done: g.done.toLocaleString(), total: q.total.toLocaleString() }))}</span>` : "";
 }
 function stepState(q, s, i, what) {
   const g = q.progress;
   if (!g) return null;
-  if (s.done) return { cls: "done", text: s.inBox ? `<span style="color:var(--up)">done ✓</span>` : `<span style="color:var(--down)" title="The sequence went past it, but this result is not in your box (augmented that copy again, or kept another one?)">rolled, but not in your box ⚠</span>` };
+  if (s.done) return { cls: "done", text: s.inBox ? `<span style="color:var(--up)">${esc(tr("done ✓"))}</span>` : `<span style="color:var(--down)" title="${esc(tr("The sequence went past it, but this result is not in your box (augmented that copy again, or kept another one?)"))}">${esc(tr("rolled, but not in your box ⚠"))}</span>` };
   if (!g.onRoute) return null;
   const next = q.steps.findIndex(x => !x.done) === i;
   if (!next || (isBurn(s) && s.doneHere < s.augments - 1)) return null;
   const left = s.at - g.done;
-  return { cls: "next", text: `<b style="color:var(--gold)">next</b>${s.doneHere ? ` · ${s.doneHere.toLocaleString()} of ${s[what].toLocaleString()} done` : ""} · ${left.toLocaleString()} to go` };
+  return { cls: "next", text: `<b style="color:var(--gold)">${esc(tr("next"))}</b>${s.doneHere ? " · " + esc(tr("{done} of {total} done", { done: s.doneHere.toLocaleString(), total: s[what].toLocaleString() })) : ""} · ${esc(tr("{count} to go", { count: left.toLocaleString() }))}` };
 }
 const isBurn = s => s.burnName && s.augments > 1;
 // the augments before a wanted one, spent on a piece kept for no set: its own card on the route
@@ -2744,20 +2815,20 @@ function burnNode(q, s, i) {
     if (s.done || s.doneHere >= k) st = "done";
     else if (q.steps.findIndex(x => !x.done) === i) st = "next";
   }
-  const icon = part => part != null ? mask(PARTS[part], "#8fb3d9", PARTS[part], "bpart") : "";
+  const icon = part => part != null ? mask(PARTS[part], "#8fb3d9", partLabel(part), "bpart") : "";
   const key = `${q.seed}:${s.at}`;
-  const pc = x => `<span class="bpc pick" data-bkey="${key}" data-bid="${x.id}" title="Use this one">${icon(x.part)}${esc(x.name)}</span>`;
+  const pc = x => `<span class="bpc pick" data-bkey="${key}" data-bid="${x.id}" title="${esc(tr("Use this one"))}">${icon(x.part)}${esc(x.name)}</span>`;
   const n = (s.burnChoices || []).reduce((a, r) => a + r.pieces.length, 0);
   const also = (s.burnChoices || []).map(r => [r, r.pieces.filter(x => !x.picked)]).filter(([, xs]) => xs.length)
-    .map(([r, xs]) => `<div class="balso"><span class="brar">rarity ${r.rarity}</span>${xs.slice(0, 2).map(pc).join("")}${xs.length > 2
-      ? `<button class="bmore" data-bkey="${key}">+${xs.length - 2} more</button>` : ""}</div>`).join("");
-  return `<div class="rnode burn ${st}"><div class="rhead"><span class="rnum">${st === "done" ? "✓" : "↻"}</span>${s.burnPart != null ? mask(PARTS[s.burnPart], "#8fb3d9", PARTS[s.burnPart]) : ""}<span class="rname">${esc(s.burnName)}</span>${s.burnSpare ? `<span class="bspare" title="You have a copy without qurious">in box</span>` : ""}</div>
-    <div class="btag">${esc(TYPE_SHORT(S.types.find(t => t.id === s.type).name))} · cost ${s.cost} · only for rolls</div>
-    ${st === "next" ? `<div class="small"><b style="color:var(--gold)">next</b>${s.doneHere ? ` · ${s.doneHere} of ${k} done` : ""}</div>` : ""}
-    <div class="rat">${k}× <small>throw the results away</small></div>
-    <div class="rlbl">Roll until #${k} gives</div><div class="rres">${s.burnResult ? resultCell(s.burnResult) : `<span class="muted">—</span>`}</div>
-    ${n > 1 ? `<button class="bswap" data-bkey="${key}">⇄ Change piece · ${n}</button>` : ""}
-    ${also ? `<div class="rlbl" title="Not every piece works: the piece's own skills change the draws">Or on</div>${also}` : ""}</div>`;
+    .map(([r, xs]) => `<div class="balso"><span class="brar">${esc(tr("rarity {rarity}", { rarity: r.rarity }))}</span>${xs.slice(0, 2).map(pc).join("")}${xs.length > 2
+      ? `<button class="bmore" data-bkey="${key}">${esc(tr("+{count} more", { count: xs.length - 2 }))}</button>` : ""}</div>`).join("");
+  return `<div class="rnode burn ${st}"><div class="rhead"><span class="rnum">${st === "done" ? "✓" : "↻"}</span>${s.burnPart != null ? mask(PARTS[s.burnPart], "#8fb3d9", partLabel(s.burnPart)) : ""}<span class="rname">${esc(s.burnName)}</span>${s.burnSpare ? `<span class="bspare" title="${esc(tr("You have a copy without qurious"))}">${esc(tr("in box"))}</span>` : ""}</div>
+    <div class="btag">${esc(tr("{type} · cost {cost} · only for rolls", { type: TYPE_SHORT(S.types.find(t => t.id === s.type).name), cost: s.cost }))}</div>
+    ${st === "next" ? `<div class="small"><b style="color:var(--gold)">${esc(tr("next"))}</b>${s.doneHere ? " · " + esc(tr("{done} of {total} done", { done: s.doneHere, total: k })) : ""}</div>` : ""}
+    <div class="rat">${k}× <small>${esc(tr("throw the results away"))}</small></div>
+    <div class="rlbl">${esc(tr("Roll until #{n} gives", { n: k }))}</div><div class="rres">${s.burnResult ? resultCell(s.burnResult) : `<span class="muted">—</span>`}</div>
+    ${n > 1 ? `<button class="bswap" data-bkey="${key}">${esc(tr("⇄ Change piece · {count}", { count: n }))}</button>` : ""}
+    ${also ? `<div class="rlbl" title="${esc(tr("Not every piece works: the piece's own skills change the draws"))}">${esc(tr("Or on"))}</div>${also}` : ""}</div>`;
 }
 // the throwaway step of a sequence by "seed:at"
 function burnStep(key) {
@@ -2769,11 +2840,11 @@ function openBurnPicker(key) {
   const [q, s] = burnStep(key);
   if (!s) return;
   const k = s.augments - 1;
-  $("bmtitle").textContent = `Throwaway piece · ${TYPE_SHORT(S.types.find(t => t.id === s.type).name)} cost ${s.cost} · step ${q.steps.indexOf(s) + 1}`;
-  $("bmnote").textContent = `${k}× on any of these ends where the plan needs it. What augment #${k} gives on each one:`;
-  $("bmlist").innerHTML = s.burnChoices.map(r => `<div class="bgrp">rarity ${r.rarity}</div>` + r.pieces.map(x =>
-    `<button class="brow ${x.picked ? "on" : ""}" data-bkey="${key}" data-bid="${x.id}">${x.part != null ? mask(PARTS[x.part], "#8fb3d9", PARTS[x.part], "bpart") : "<span></span>"}
-      <span class="bn">${esc(x.name)}${x.plan ? "<small>plan's pick</small>" : ""}${x.spare ? `<span class="bspare" title="You have a copy without qurious">in box</span>` : ""}</span>
+  $("bmtitle").textContent = tr("Throwaway piece · {type} cost {cost} · step {step}", { type: TYPE_SHORT(S.types.find(t => t.id === s.type).name), cost: s.cost, step: q.steps.indexOf(s) + 1 });
+  $("bmnote").textContent = tr("{count}× on any of these ends where the plan needs it. What augment #{n} gives on each one:", { count: k, n: k });
+  $("bmlist").innerHTML = s.burnChoices.map(r => `<div class="bgrp">${esc(tr("rarity {rarity}", { rarity: r.rarity }))}</div>` + r.pieces.map(x =>
+    `<button class="brow ${x.picked ? "on" : ""}" data-bkey="${key}" data-bid="${x.id}">${x.part != null ? mask(PARTS[x.part], "#8fb3d9", partLabel(x.part), "bpart") : "<span></span>"}
+      <span class="bn">${esc(x.name)}${x.plan ? `<small>${esc(tr("plan's pick"))}</small>` : ""}${x.spare ? `<span class="bspare" title="${esc(tr("You have a copy without qurious"))}">${esc(tr("in box"))}</span>` : ""}</span>
       <span class="rres">${resultCell(x.result)}</span></button>`).join("")).join("");
   $("bmreset").dataset.bkey = key;
   $("bmreset").style.display = s.burnPick === s.burnOn ? "none" : "";
@@ -2804,12 +2875,12 @@ $("bmclose").addEventListener("click", () => { $("bmodal").style.display = "none
 $("bmodal").addEventListener("click", e => { if (e.target.id === "bmodal") $("bmodal").style.display = "none"; });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("bmodal").style.display = "none"; });
 function routeNode(i, part, name, sets, at, state, todo, result, foot) {
-  return `<div class="rnode ${state ? state.cls : ""}"><div class="rhead"><span class="rnum">${state && state.cls === "done" ? "✓" : i + 1}</span>${part != null ? mask(PARTS[part], "var(--gold)", PARTS[part]) : ""}<span class="rname">${esc(name)}</span></div>
+  return `<div class="rnode ${state ? state.cls : ""}"><div class="rhead"><span class="rnum">${state && state.cls === "done" ? "✓" : i + 1}</span>${part != null ? mask(PARTS[part], "var(--gold)", partLabel(part)) : ""}<span class="rname">${esc(name)}</span></div>
     ${state ? `<div class="small">${state.text}</div>` : ""}
-    <div class="rat">#${at.toLocaleString()} <small>from the plan's start</small></div>
-    <div class="rlbl">Do</div><ol class="rdo">${todo.map(x => `<li>${x}</li>`).join("")}</ol>
-    <div class="rlbl">Keep</div><div class="rres">${result}</div>
-    <div class="rfor">for ${sets.map(esc).join(", ")}${foot ? ` · ${foot}` : ""}</div></div>`;
+    <div class="rat">#${at.toLocaleString()} <small>${esc(tr("from the plan's start"))}</small></div>
+    <div class="rlbl">${esc(tr("Do"))}</div><ol class="rdo">${todo.map(x => `<li>${x}</li>`).join("")}</ol>
+    <div class="rlbl">${esc(tr("Keep"))}</div><div class="rres">${result}</div>
+    <div class="rfor">${esc(tr("for {sets}", { sets: sets.map(esc).join(", ") }))}${foot ? ` · ${foot}` : ""}</div></div>`;
 }
 
 window.addEventListener("pywebviewready", boot);

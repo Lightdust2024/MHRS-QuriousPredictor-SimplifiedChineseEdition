@@ -12,8 +12,9 @@ def message_text(names: dict, lang: str) -> str:
     return html.unescape(re.sub(r"<[^>]*>", "", text)).strip()
 
 
-def catalog(data: dict, lang: str) -> list[dict]:
+def catalog(data: dict, lang: str, value_lang: str | None = None) -> list[dict]:
     rows = []
+    value_lang = value_lang or lang
     decorations = {}
     for deco in data.get("decorations", []):
         decorations.setdefault(int(deco["skill"]), []).append({
@@ -24,7 +25,7 @@ def catalog(data: dict, lang: str) -> list[dict]:
         details = data.get("skill_details", {}).get(sid, {})
         maximum = data["max_levels"].get(sid, 0) + 1
         levels = details.get("levels", [])
-        values = supplement(names, maximum, lang)
+        values = supplement(names, maximum, value_lang)
         rows.append({"id": int(sid), "name": message_text(names, lang),
                      "color": data["skill_colors"].get(sid, 0), "max": maximum,
                      "decorations": sorted(decorations.get(int(sid), []),
