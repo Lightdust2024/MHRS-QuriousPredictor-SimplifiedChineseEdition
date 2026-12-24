@@ -25,13 +25,22 @@ button, input, select { font: inherit; color: var(--text); }
 header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; border-bottom: 1px solid var(--line2);
   background: linear-gradient(180deg, #2c2418, #1a1510); }
 header .title { font-size: 18px; font-weight: 700; color: var(--gold); letter-spacing: .04em; margin-right: 10px;
-  white-space: nowrap;
+  white-space: nowrap; flex: none;
   text-shadow: 0 1px 0 #000; }
 header label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
 header .btn, header select { white-space: nowrap; }
-header #hunter { max-width: 360px; }
+.topbar-group { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+.topbar-right { margin-left: auto; }
+.topbar-field { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+#hunterpick { width: clamp(260px, 30vw, 390px); max-width: 100%; }
+#langpick { width: 140px; }
+#uiLangpick { width: 160px; }
+.picker-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hunterpick .picker-pop { min-width: 420px; max-width: min(640px, 94vw); }
+.hunterpick .picker-item { padding: 7px 12px; font-variant-numeric: tabular-nums; }
 select, input[type=text], input[type=search], input[type=number] { background: #120f0b; border: 1px solid var(--line2); border-radius: 4px;
   height: 32px; padding: 0 8px; }
+select option { background: var(--panel); color: var(--text); }
 input[type=number] { width: 80px; }
 select:focus, input:focus { outline: 1px solid var(--gold); }
 .btn { background: linear-gradient(180deg, #3c3120, #2a2216); border: 1px solid var(--line2); border-radius: 4px;
@@ -77,6 +86,9 @@ main { flex: 1; display: grid; grid-template-columns: 440px minmax(0, 1fr); gap:
 .cost { font-size: 12px; color: var(--gold2); border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; }
 .rar { font-size: 12px; color: var(--gold); border: 1px solid var(--line2); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
 .modes { display: flex; gap: 4px; padding: 8px 14px 0; border-bottom: 1px solid var(--line2); background: #15110c; }
+.predbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 7px 14px 8px;
+  background: #17130e; border-bottom: 1px solid var(--line); }
+.predbar .predfield { display: inline-flex; align-items: center; gap: 8px; }
 .small { font-size: 12px; }
 .wts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 .wts label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--gold2); text-transform: uppercase; letter-spacing: .04em; }
@@ -390,16 +402,45 @@ input.rollsin { width: 84px; }
 <body>
 <header>
   <span class="title">Qurious Predictor</span>
-  <label for="hunter">Hunter</label><select id="hunter"></select>
-  <button class="btn" id="reload" title="Read the save again (save in game first)">Reload save</button>
-  <span class="spacer"></span>
-  <label for="rolls">Rolls</label><input id="rolls" type="number" min="1" max="1000" step="10">
-  <label for="uiLang">Language</label><select id="uiLang"></select>
-  <label for="lang">Names</label><select id="lang"></select>
-  <button class="btn" id="gamedir">Game folder…</button>
+  <div class="topbar-group topbar-left">
+    <button class="btn" id="gamedir">Game folder…</button>
+    <div class="topbar-field">
+      <label id="hunterlabel">Save slot</label>
+      <div class="picker hunterpick" id="hunterpick" aria-labelledby="hunterlabel"></div>
+    </div>
+    <button class="btn" id="reload" title="Read the save again (save in game first)">Reload save</button>
+  </div>
+  <div class="topbar-group topbar-right">
+    <div class="topbar-field">
+      <label id="langlabel">Data language</label>
+      <div class="picker" id="langpick" aria-labelledby="langlabel"></div>
+    </div>
+    <div class="topbar-field">
+      <label id="uilanglabel">Interface language</label>
+      <div class="picker" id="uiLangpick" aria-labelledby="uilanglabel"></div>
+    </div>
+  </div>
 </header>
 <nav class="groups" id="groups"></nav>
 <nav class="modes" id="modes"></nav>
+<div class="predbar" id="predbar" style="display:none">
+  <div class="predfield" id="predpiece">
+    <label for="rolls" class="flabel">Prediction count</label>
+    <input id="rolls" type="number" min="1" max="1000" step="10">
+  </div>
+  <div class="predfield" id="predall">
+    <label for="allcount" class="flabel">Prediction count</label>
+    <input id="allcount" type="number" min="1" max="5000000" step="100000" style="width:120px" title="Maximum rolls searched for each piece and augment option">
+  </div>
+  <div class="predfield" id="predrank">
+    <label for="rankdepth" class="flabel">Rolls per option</label>
+    <input id="rankdepth" type="number" min="1" max="100000" step="50" style="width:92px">
+  </div>
+  <div class="predfield" id="predtal">
+    <label for="talcount" class="flabel">Talismans</label>
+    <input id="talcount" type="number" min="1" max="100000000" step="1000" style="width:120px" title="Up to 100,000,000 (a few seconds per 20 million)">
+  </div>
+</div>
 <main>
   <section class="frame col" id="listcol">
     <h2 id="listtitle">Armor</h2>
@@ -458,8 +499,6 @@ input.rollsin { width: 84px; }
         <input id="rminscore" type="number" step="1" placeholder="any" style="width:84px" title="Hide results with a lower score">
       </div>
       <div class="frow">
-        <span class="flabel">Rolls per option</span>
-        <input id="rankdepth" type="number" min="1" max="100000" step="50" style="width:92px">
         <span class="flabel">Rank by</span>
         <div class="picker" id="rankby" style="width:250px"></div>
         <span class="spacer"></span>
@@ -474,8 +513,6 @@ input.rollsin { width: 84px; }
         <div class="picker" id="talmethod" style="width:310px"></div>
         <span class="flabel" id="taltargetlabel">Pick</span>
         <div class="picker" id="taltarget" style="width:290px"></div>
-        <span class="flabel">Talismans</span>
-        <input id="talcount" type="number" min="1" max="100000000" step="1000" style="width:120px" title="Up to 100,000,000 (a few seconds per 20 million)">
         <span class="flabel">Score with</span>
         <div class="picker" id="talpreset" style="width:250px" title="Skill weights of a Ranking preset"></div>
       </div>
@@ -668,6 +705,7 @@ const S = { icons: {}, settings: {}, armors: [], skills: [], pred: null, all: nu
   ui: { lang: "en", languages: [], messages: {} } };
 const $ = id => document.getElementById(id);
 const api = () => window.pywebview.api;
+let hunterPick, langPick, uiLangPick;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 /* Interface text: the key is the English source; a missing translation stays English.
    Keys are matched with whitespace collapsed, so an HTML template may wrap its English text. */
@@ -866,6 +904,9 @@ async function boot() {
     api().set_title(document.title);
     applyStaticI18n();
   }
+  hunterPick = makePicker($("hunterpick"), { placeholder: tr("Select…"), onChange: loadHunter });
+  langPick = makePicker($("langpick"), { onChange: changeLang });
+  uiLangPick = makePicker($("uiLangpick"), { onChange: changeUiLang });
   if (r.error) { status(r.error); return; }
   Object.assign(S, { icons: r.icons, settings: r.settings, types: r.types, ui: r.ui });
   for (const key of ["filters", "rankFilters"]) {
@@ -875,16 +916,27 @@ async function boot() {
   S.settings.list = { ...LIST_DEFAULTS, ...(S.settings.list || {}) };
   S.mode = ALL_MODES.includes(S.settings.mode) ? S.settings.mode : "piece";
   $("rolls").value = S.settings.rolls;
+  $("allcount").value = S.settings.allDepth || 5000000;
   $("ownedonly").checked = $("rownedonly").checked = !!L().ownedOnly;
   $("rankdepth").value = S.settings.rankDepth || 200;
   const autoName = (r.ui.languages.find(l => l.code === r.ui.lang) || { name: "English" }).name;
-  $("uiLang").innerHTML = `<option value="auto">${esc(tr("Auto ({language})", { language: autoName }))}</option>` +
-    r.ui.languages.map(l => `<option value="${esc(l.code)}">${esc(l.name)}</option>`).join("");
-  $("uiLang").value = S.settings.uiLang || "auto";
-  $("lang").innerHTML = r.langs.map(l => `<option value="${esc(l)}" ${l === S.settings.lang ? "selected" : ""}>${esc(LANG_NAMES[l] || l)}</option>`).join("");
-  $("hunter").innerHTML = r.hunters.map(h =>
-    `<option value="${h.key}">${esc(h.name)} — HR ${h.hr} / MR ${h.mr} (${esc(tr("slot {slot}", { slot: h.slot }))}${h.persona ? ", " + esc(h.persona) : ""})</option>`).join("");
-  if (r.hunters.some(h => h.key === S.settings.hunter)) $("hunter").value = S.settings.hunter;
+  const autoLabel = tr("Auto ({language})", { language: autoName });
+  let uiValue = S.settings.uiLang || "auto";
+  if (uiValue !== "auto" && !r.ui.languages.some(l => l.code === uiValue)) uiValue = "auto";
+  uiLangPick.setItems([{ value: "auto", text: autoLabel, html: `<span class="picker-text">${esc(autoLabel)}</span>` }]
+    .concat(r.ui.languages.map(l => ({ value: l.code, text: l.name,
+      html: `<span class="picker-text">${esc(l.name)}</span>` }))), uiValue);
+  const langValue = r.langs.includes(S.settings.lang) ? S.settings.lang : r.langs[0];
+  langPick.setItems(r.langs.map(l => {
+    const name = LANG_NAMES[l] || l;
+    return { value: l, text: name, html: `<span class="picker-text">${esc(name)}</span>` };
+  }), langValue);
+  const hunterItems = r.hunters.map(h => {
+    const text = `${h.name} - HR ${h.hr} / MR ${h.mr} (${tr("slot {slot}", { slot: h.slot })}${h.persona ? " / " + h.persona : ""})`;
+    return { value: h.key, text, html: `<span class="picker-text">${esc(text)}</span>` };
+  });
+  const hunterValue = r.hunters.some(h => h.key === S.settings.hunter) ? S.settings.hunter : (r.hunters[0]?.key ?? null);
+  hunterPick.setItems(hunterItems, hunterValue);
   if (!S.types.some(t => t.id === S.settings.type)) S.settings.type = S.types[0].id;
   setupFilters();
   setupRanking();
@@ -915,9 +967,10 @@ async function loadWeapons() {
 }
 
 async function loadHunter() {
+  if (!hunterPick || !hunterPick.value) return;
   status(tr("Reading save…"));
   await stopJob();
-  const r = await api().load_hunter($("hunter").value);
+  const r = await api().load_hunter(hunterPick.value);
   if (r.error) { status(r.error); return; }
   S.armors = r.armors;
   S.all = null;
@@ -1004,7 +1057,12 @@ function renderModes() {
   for (const [bar, mode] of [["weaponbar", "weapons"], ["skillbar", "skills"], ["talbar", "talisman"], ["invbar", "inventory"], ["buildbar", "builder"], ["planbar", "planner"], ["expbar", "export"]])
     $(bar).style.display = S.mode === mode ? "" : "none";
   document.querySelector("main").style.gridTemplateColumns = full ? "minmax(0, 1fr)" : "";
-  $("rolls").style.display = document.querySelector('label[for="rolls"]').style.display = full || S.mode === "optimizer" ? "none" : "";
+  const pred = groupOf(S.mode).id === "pred";
+  $("predbar").style.display = pred ? "" : "none";
+  $("predpiece").style.display = S.mode === "piece" ? "" : "none";
+  $("predall").style.display = S.mode === "all" ? "" : "none";
+  $("predrank").style.display = S.mode === "rank" ? "" : "none";
+  $("predtal").style.display = S.mode === "talisman" ? "" : "none";
 }
 
 async function setMode(mode) {
@@ -1082,8 +1140,11 @@ async function startFind() {
 
 async function startAll() {
   const ids = listedArmors().map(a => a.id);
+  const depth = Math.max(1, Math.min(5_000_000, parseInt($("allcount").value) || 5_000_000));
+  $("allcount").value = depth;
+  S.settings.allDepth = depth; api().save_settings({ allDepth: depth });
   await stopJob();
-  const r = await api().scan_all_start(ids, F());
+  const r = await api().scan_all_start(ids, F(), depth);
   if (r.error) { S.all = { error: r.error, results: [] }; status(r.error); showMode(); return; }
   S.all = { results: [], pieces: ids.length, streams: r.streams.length, depth: 0, total: 0, done: false, stale: false };
   startPolling({ kind: "all", since: 0, streams: r.streams });
@@ -1298,23 +1359,28 @@ for (const id of ["ownedonly", "rownedonly"]) $(id).addEventListener("change", (
   $("ownedonly").checked = $("rownedonly").checked = $(id).checked;
   listChanged();
 });
-$("hunter").addEventListener("change", loadHunter);
 $("reload").addEventListener("click", loadHunter);
 $("rolls").addEventListener("change", () => {
   api().save_settings({ rolls: parseInt($("rolls").value) || 200 });
   if (S.mode === "piece" && S.settings.armor && !filtering()) selectArmor(S.settings.armor);
 });
-$("lang").addEventListener("change", async () => {
-  S.settings.lang = $("lang").value; await api().save_settings({ lang: S.settings.lang });
+$("allcount").addEventListener("change", () => {
+  const depth = Math.max(1, Math.min(5_000_000, parseInt($("allcount").value) || 5_000_000));
+  $("allcount").value = depth;
+  S.settings.allDepth = depth; api().save_settings({ allDepth: depth });
+  if (S.mode === "all" && S.all) { S.all.stale = true; renderHead(); showSearchUi(); }
+});
+async function changeLang(value) {
+  S.settings.lang = value; await api().save_settings({ lang: S.settings.lang });
   await loadSkills(); await loadWeapons(); syncFilterUi();
   if (["skills", "weapons"].includes(S.mode)) showMode();
   S.talMethods = await api().talisman_methods(); syncTalUi();
   await loadHunter();
-});
-$("uiLang").addEventListener("change", async () => {
-  await api().save_settings({ uiLang: $("uiLang").value });
+}
+async function changeUiLang(value) {
+  await api().save_settings({ uiLang: value });
   location.reload();
-});
+}
 $("gamedir").addEventListener("click", async () => { if (await api().choose_game_dir()) location.reload(); });
 
 /* ---- ranking tab: presets ------------------------------------------------------------------------- */

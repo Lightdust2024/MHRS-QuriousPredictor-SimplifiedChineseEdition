@@ -16,7 +16,7 @@ TITLE = "MH Rise Qurious Predictor"
 WEB = Path(__file__).with_name("web") / "index.html"
 EMPTY_FILTERS = {"skills": [], "slots": [0, 0, 0], "minDef": None, "noSkillLoss": False, "noNegRes": False}
 LIST_DEFAULTS = {"ownedOnly": False, "rarity": 0, "part": -1}
-DEFAULT_SETTINGS = {"rolls": 200, "uiLang": "auto", "lang": None, "hunter": None, "armor": None,
+DEFAULT_SETTINGS = {"rolls": 200, "allDepth": 5_000_000, "uiLang": "auto", "lang": None, "hunter": None, "armor": None,
                     "type": engine.TYPE_AUGMENT,
                     "filters": EMPTY_FILTERS, "rankFilters": EMPTY_FILTERS, "game_dir": None, "list": LIST_DEFAULTS,
                     "mode": "piece", "presets": [], "preset": "builtin:all", "rankBy": "score",
