@@ -32,11 +32,11 @@ header .btn, header select { white-space: nowrap; }
 .topbar-group { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
 .topbar-right { margin-left: auto; }
 .topbar-field { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-#hunterpick { width: clamp(260px, 30vw, 390px); max-width: 100%; }
+#hunterpick { width: clamp(240px, 25vw, 340px); max-width: 100%; }
 #langpick { width: 140px; }
 #uiLangpick { width: 160px; }
 .picker-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hunterpick .picker-pop { min-width: 420px; max-width: min(640px, 94vw); }
+.hunterpick .picker-pop { min-width: 340px; max-width: min(640px, 94vw); }
 .hunterpick .picker-item { padding: 7px 12px; font-variant-numeric: tabular-nums; }
 select, input[type=text], input[type=search], input[type=number] { background: #120f0b; border: 1px solid var(--line2); border-radius: 4px;
   height: 32px; padding: 0 8px; }
@@ -932,7 +932,7 @@ async function boot() {
     return { value: l, text: name, html: `<span class="picker-text">${esc(name)}</span>` };
   }), langValue);
   const hunterItems = r.hunters.map(h => {
-    const text = `${h.name} - HR ${h.hr} / MR ${h.mr} (${tr("slot {slot}", { slot: h.slot })}${h.persona ? " / " + h.persona : ""})`;
+    const text = `${h.name}-HR${h.hr}/MR${h.mr}(slot${h.slot}${h.persona ? "/" + h.persona : ""})`;
     return { value: h.key, text, html: `<span class="picker-text">${esc(text)}</span>` };
   });
   const hunterValue = r.hunters.some(h => h.key === S.settings.hunter) ? S.settings.hunter : (r.hunters[0]?.key ?? null);
