@@ -33,8 +33,8 @@ header .btn, header select { white-space: nowrap; }
 .topbar-right { margin-left: auto; }
 .topbar-field { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 #hunterpick { width: clamp(240px, 25vw, 340px); max-width: 100%; }
-#langpick { width: 140px; }
-#uiLangpick { width: 160px; }
+#langpick { width: 180px; }
+#langpick .picker-pop { max-height: 420px; }
 .picker-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hunterpick .picker-pop { min-width: 340px; max-width: min(640px, 94vw); }
 .hunterpick .picker-item { padding: 7px 12px; font-variant-numeric: tabular-nums; }
@@ -412,12 +412,8 @@ input.rollsin { width: 84px; }
   </div>
   <div class="topbar-group topbar-right">
     <div class="topbar-field">
-      <label id="langlabel">Data language</label>
+      <label id="langlabel">Language</label>
       <div class="picker" id="langpick" aria-labelledby="langlabel"></div>
-    </div>
-    <div class="topbar-field">
-      <label id="uilanglabel">Interface language</label>
-      <div class="picker" id="uiLangpick" aria-labelledby="uilanglabel"></div>
     </div>
   </div>
 </header>
@@ -705,7 +701,7 @@ const S = { icons: {}, settings: {}, armors: [], skills: [], pred: null, all: nu
   ui: { lang: "en", languages: [], messages: {} } };
 const $ = id => document.getElementById(id);
 const api = () => window.pywebview.api;
-let hunterPick, langPick, uiLangPick;
+let hunterPick, langPick;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 /* Interface text: the key is the English source; a missing translation stays English.
    Keys are matched with whitespace collapsed, so an HTML template may wrap its English text. */
@@ -905,8 +901,7 @@ async function boot() {
     applyStaticI18n();
   }
   hunterPick = makePicker($("hunterpick"), { placeholder: tr("Select…"), onChange: loadHunter });
-  langPick = makePicker($("langpick"), { onChange: changeLang });
-  uiLangPick = makePicker($("uiLangpick"), { onChange: changeUiLang });
+  langPick = makePicker($("langpick"), { onChange: changeLanguage });
   if (r.error) { status(r.error); return; }
   Object.assign(S, { icons: r.icons, settings: r.settings, types: r.types, ui: r.ui });
   for (const key of ["filters", "rankFilters"]) {
@@ -921,16 +916,15 @@ async function boot() {
   $("rankdepth").value = S.settings.rankDepth || 200;
   const autoName = (r.ui.languages.find(l => l.code === r.ui.lang) || { name: "English" }).name;
   const autoLabel = tr("Auto ({language})", { language: autoName });
-  let uiValue = S.settings.uiLang || "auto";
-  if (uiValue !== "auto" && !r.ui.languages.some(l => l.code === uiValue)) uiValue = "auto";
-  uiLangPick.setItems([{ value: "auto", text: autoLabel, html: `<span class="picker-text">${esc(autoLabel)}</span>` }]
-    .concat(r.ui.languages.map(l => ({ value: l.code, text: l.name,
-      html: `<span class="picker-text">${esc(l.name)}</span>` }))), uiValue);
-  const langValue = r.langs.includes(S.settings.lang) ? S.settings.lang : r.langs[0];
-  langPick.setItems(r.langs.map(l => {
-    const name = LANG_NAMES[l] || l;
-    return { value: l, text: name, html: `<span class="picker-text">${esc(name)}</span>` };
-  }), langValue);
+  const languageNames = Object.fromEntries(r.ui.languages.map(l => [l.code, l.name]));
+  const languageCodes = [...new Set([...r.langs, ...r.ui.languages.map(l => l.code)])];
+  let languageValue = (S.settings.uiLang || "auto") === "auto" ? "auto" : (S.settings.lang || S.settings.uiLang || r.langs[0]);
+  if (languageValue !== "auto" && !languageCodes.includes(languageValue)) languageValue = "auto";
+  langPick.setItems([{ value: "auto", text: autoLabel, html: `<span class="picker-text">${esc(autoLabel)}</span>` }]
+    .concat(languageCodes.map(code => {
+      const name = LANG_NAMES[code] || languageNames[code] || code;
+      return { value: code, text: name, html: `<span class="picker-text">${esc(name)}</span>` };
+    })), languageValue);
   const hunterItems = r.hunters.map(h => {
     const text = `${h.name}-HR${h.hr}/MR${h.mr}(slot${h.slot}${h.persona ? "/" + h.persona : ""})`;
     return { value: h.key, text, html: `<span class="picker-text">${esc(text)}</span>` };
@@ -1370,15 +1364,9 @@ $("allcount").addEventListener("change", () => {
   S.settings.allDepth = depth; api().save_settings({ allDepth: depth });
   if (S.mode === "all" && S.all) { S.all.stale = true; renderHead(); showSearchUi(); }
 });
-async function changeLang(value) {
-  S.settings.lang = value; await api().save_settings({ lang: S.settings.lang });
-  await loadSkills(); await loadWeapons(); syncFilterUi();
-  if (["skills", "weapons"].includes(S.mode)) showMode();
-  S.talMethods = await api().talisman_methods(); syncTalUi();
-  await loadHunter();
-}
-async function changeUiLang(value) {
-  await api().save_settings({ uiLang: value });
+async function changeLanguage(value) {
+  if (value === "auto") await api().save_settings({ uiLang: "auto", lang: null });
+  else await api().save_settings({ uiLang: value, lang: value });
   location.reload();
 }
 $("gamedir").addEventListener("click", async () => { if (await api().choose_game_dir()) location.reload(); });

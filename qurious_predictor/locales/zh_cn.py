@@ -212,7 +212,7 @@ MESSAGES = {
     "Keep this set for the planner": "将此套装保留给规划器",
     "Keep this talisman": "保留此护石",
     "Kinsect level": "猎虫等级",
-    "Language": "界面语言",
+    "Language": "语言",
     "Legs": "脚部",
     "Level {level}:": "等级 {level}：",
     "Line {line}: duplicate skill '{name}'.": "第 {line} 行：重复的技能 '{name}'。",
