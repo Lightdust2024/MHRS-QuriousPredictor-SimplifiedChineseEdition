@@ -33,8 +33,26 @@ header .btn, header select { white-space: nowrap; }
 .topbar-right { margin-left: auto; }
 .topbar-field { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 #hunterpick { width: clamp(240px, 25vw, 340px); max-width: 100%; }
-#langpick { width: 180px; }
-#langpick .picker-pop { max-height: 420px; }
+.langmenu { position: relative; display: inline-block; width: clamp(180px, 16vw, 240px); }
+.topbar-field .langmenu .picker-btn { width: 100%; }
+.langmenu.open .picker-btn { border-color: var(--gold); }
+.langmenu.open .picker-btn::after { top: 7px; border-top-color: transparent; border-bottom-color: var(--gold); }
+.langpop { display: none; position: absolute; z-index: 30; top: calc(100% + 3px); right: 0; min-width: 230px;
+  padding: 3px 0; background: #16120d; border: 1px solid var(--gold2); border-radius: 5px;
+  box-shadow: 0 8px 24px #000c, inset 0 0 0 1px #00000080; }
+.langmenu.open .langpop { display: block; }
+.langcat { position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 10px; cursor: pointer;
+  white-space: nowrap; }
+.langcat:hover, .langcat.open { background: linear-gradient(90deg, #4a3a20, #2a2216); }
+.langcat-current { margin-left: auto; max-width: 120px; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12px; }
+.langcat-arrow { color: var(--gold); }
+.langsub { display: none; position: absolute; z-index: 31; top: -4px; right: calc(100% - 1px); min-width: 200px;
+  max-height: 420px; overflow: auto; padding: 2px 0 4px; background: #16120d; border: 1px solid var(--gold2);
+  border-radius: 5px; box-shadow: 0 8px 24px #000c, inset 0 0 0 1px #00000080; }
+.langcat:hover > .langsub, .langcat.open > .langsub { display: block; }
+.langitem { padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+.langitem:hover { background: linear-gradient(90deg, #4a3a20, #2a2216); }
+.langitem.sel { color: var(--gold); }
 .picker-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hunterpick .picker-pop { min-width: 340px; max-width: min(640px, 94vw); }
 .hunterpick .picker-item { padding: 7px 12px; font-variant-numeric: tabular-nums; }
@@ -413,7 +431,7 @@ input.rollsin { width: 84px; }
   <div class="topbar-group topbar-right">
     <div class="topbar-field">
       <label id="langlabel">Language</label>
-      <div class="picker" id="langpick" aria-labelledby="langlabel"></div>
+      <div class="langmenu" id="langmenu" aria-labelledby="langlabel"></div>
     </div>
   </div>
 </header>
@@ -701,7 +719,7 @@ const S = { icons: {}, settings: {}, armors: [], skills: [], pred: null, all: nu
   ui: { lang: "en", languages: [], messages: {} } };
 const $ = id => document.getElementById(id);
 const api = () => window.pywebview.api;
-let hunterPick, langPick;
+let hunterPick;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 /* Interface text: the key is the English source; a missing translation stays English.
    Keys are matched with whitespace collapsed, so an HTML template may wrap its English text. */
@@ -889,6 +907,78 @@ function removeSkill(gi, wi) {
   setFilters({ skills: groups });
 }
 
+/* Language menu: one top-level control with the interface and data language submenus. */
+function setupLanguageMenu(r) {
+  const menu = $("langmenu");
+  if (!menu) return;
+  const settings = r.settings || {};
+  const uiLanguages = r.ui?.languages || [];
+  const langs = r.langs || [];
+  const languageNames = Object.fromEntries(uiLanguages.map(l => [l.code, l.name]));
+  const autoName = (uiLanguages.find(l => l.code === r.ui?.lang) || { name: "English" }).name;
+  const autoLabel = tr("Auto ({language})", { language: autoName });
+  let uiValue = settings.uiLang || "auto";
+  if (uiValue !== "auto" && !uiLanguages.some(l => l.code === uiValue)) uiValue = "auto";
+  const dataValue = langs.includes(settings.lang) ? settings.lang : (settings.lang || langs[0]);
+  const nameOf = code => LANG_NAMES[code] || languageNames[code] || code || "";
+  const uiCurrent = uiValue === "auto" ? autoLabel : nameOf(uiValue);
+  const dataCurrent = dataValue ? nameOf(dataValue) : "—";
+  const uiName = uiValue === "auto" ? autoName : nameOf(uiValue);
+  const summary = !dataValue || uiName === dataCurrent ? uiName : `${uiName} / ${dataCurrent}`;
+  const items = (kind, list) => list.map(it =>
+    `<div class="langitem ${it.selected ? "sel" : ""}" data-kind="${kind}" data-value="${esc(it.value)}">${esc(it.name)}</div>`).join("");
+  const uiItems = [{ value: "auto", name: autoLabel, selected: uiValue === "auto" }]
+    .concat(uiLanguages.map(l => ({ value: l.code, name: l.name, selected: uiValue === l.code })));
+  const dataItems = langs.map(code => ({ value: code, name: nameOf(code), selected: dataValue === code }));
+  menu.innerHTML = `
+    <button type="button" class="picker-btn" id="langbtn" aria-haspopup="true" aria-expanded="false">
+      <span class="picker-text">${esc(summary)}</span>
+    </button>
+    <div class="langpop">
+      <div class="langcat" tabindex="0">
+        <span>${esc(tr("Interface language"))}</span>
+        <span class="langcat-current">${esc(uiCurrent)}</span>
+        <span class="langcat-arrow">›</span>
+        <div class="langsub">${items("ui", uiItems)}</div>
+      </div>
+      <div class="langcat" tabindex="0">
+        <span>${esc(tr("Data language"))}</span>
+        <span class="langcat-current">${esc(dataCurrent)}</span>
+        <span class="langcat-arrow">›</span>
+        <div class="langsub">${items("data", dataItems)}</div>
+      </div>
+    </div>`;
+  const btn = menu.querySelector("#langbtn");
+  const closeSubs = () => menu.querySelectorAll(".langcat.open").forEach(c => c.classList.remove("open"));
+  const close = () => { menu.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); closeSubs(); };
+  const toggle = () => {
+    const open = !menu.classList.contains("open");
+    menu.classList.toggle("open", open);
+    btn.setAttribute("aria-expanded", String(open));
+    if (!open) closeSubs();
+  };
+  btn.addEventListener("click", e => { e.stopPropagation(); toggle(); });
+  menu.querySelectorAll(".langcat").forEach(cat => {
+    cat.addEventListener("click", e => {
+      if (e.target.closest(".langitem")) return;
+      e.stopPropagation();
+      const open = !cat.classList.contains("open");
+      closeSubs();
+      if (open) cat.classList.add("open");
+    });
+    cat.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); cat.click(); }
+    });
+  });
+  menu.querySelectorAll(".langitem").forEach(item => item.addEventListener("click", e => {
+    e.stopPropagation();
+    if (item.dataset.kind === "ui") changeUiLanguage(item.dataset.value);
+    else changeDataLanguage(item.dataset.value);
+  }));
+  document.addEventListener("mousedown", e => { if (!menu.contains(e.target)) close(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+}
+
 /* ---- app ----------------------------------------------------------------------------------------- */
 async function boot() {
   const r = await api().init();
@@ -901,7 +991,7 @@ async function boot() {
     applyStaticI18n();
   }
   hunterPick = makePicker($("hunterpick"), { placeholder: tr("Select…"), onChange: loadHunter });
-  langPick = makePicker($("langpick"), { onChange: changeLanguage });
+  setupLanguageMenu(r);
   if (r.error) { status(r.error); return; }
   Object.assign(S, { icons: r.icons, settings: r.settings, types: r.types, ui: r.ui });
   for (const key of ["filters", "rankFilters"]) {
@@ -914,17 +1004,6 @@ async function boot() {
   $("allcount").value = S.settings.allDepth || 5000000;
   $("ownedonly").checked = $("rownedonly").checked = !!L().ownedOnly;
   $("rankdepth").value = S.settings.rankDepth || 200;
-  const autoName = (r.ui.languages.find(l => l.code === r.ui.lang) || { name: "English" }).name;
-  const autoLabel = tr("Auto ({language})", { language: autoName });
-  const languageNames = Object.fromEntries(r.ui.languages.map(l => [l.code, l.name]));
-  const languageCodes = [...new Set([...r.langs, ...r.ui.languages.map(l => l.code)])];
-  let languageValue = (S.settings.uiLang || "auto") === "auto" ? "auto" : (S.settings.lang || S.settings.uiLang || r.langs[0]);
-  if (languageValue !== "auto" && !languageCodes.includes(languageValue)) languageValue = "auto";
-  langPick.setItems([{ value: "auto", text: autoLabel, html: `<span class="picker-text">${esc(autoLabel)}</span>` }]
-    .concat(languageCodes.map(code => {
-      const name = LANG_NAMES[code] || languageNames[code] || code;
-      return { value: code, text: name, html: `<span class="picker-text">${esc(name)}</span>` };
-    })), languageValue);
   const hunterItems = r.hunters.map(h => {
     const text = `${h.name}-HR${h.hr}/MR${h.mr}(slot${h.slot}${h.persona ? "/" + h.persona : ""})`;
     return { value: h.key, text, html: `<span class="picker-text">${esc(text)}</span>` };
@@ -1364,9 +1443,12 @@ $("allcount").addEventListener("change", () => {
   S.settings.allDepth = depth; api().save_settings({ allDepth: depth });
   if (S.mode === "all" && S.all) { S.all.stale = true; renderHead(); showSearchUi(); }
 });
-async function changeLanguage(value) {
-  if (value === "auto") await api().save_settings({ uiLang: "auto", lang: null });
-  else await api().save_settings({ uiLang: value, lang: value });
+async function changeUiLanguage(value) {
+  await api().save_settings({ uiLang: value });
+  location.reload();
+}
+async function changeDataLanguage(value) {
+  await api().save_settings({ lang: value });
   location.reload();
 }
 $("gamedir").addEventListener("click", async () => { if (await api().choose_game_dir()) location.reload(); });
