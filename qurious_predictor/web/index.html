@@ -1276,12 +1276,12 @@ function showSearchUi() {
 
 function renderHead() {
   if (S.mode === "weapons") {
-    $("head").innerHTML = `<span class="big">${esc(tr("Weapons"))}</span><span class="rar">${esc(tr("{count} weapons", { count: S.weaponCatalog?.weapons.length || 0 }))}</span><div class="note">${tr("Browse the upgrade tree and select a weapon for details. The sharpness bars show the selected Handicraft level. Choose Base to see sharpness without Handicraft. Max slot sharpness bonus includes the automatic bonus for eligible weapons; turn it off to compare unaugmented sharpness. Paid Sharpness Boost augments are not included. Attack and element remain base stats.")}</div>`;
+    $("head").innerHTML = `<span class="big">${esc(tr("Weapons"))}</span><span class="rar">${esc(tr("{count} weapons", { count: S.weaponCatalog?.weapons.length || 0 }))}</span><div class="note">${tr("Browse the upgrade tree and pick a weapon to see its stats and sharpness. Handicraft and Max slot sharpness bonus change the sharpness shown.")}</div>`;
     return;
   }
   if (S.mode === "skills") {
     const incomplete = (S.catalog || []).filter(s => ["partial", "pending"].includes(s.referenceStatus)).length;
-    $("head").innerHTML = `<span class="big">${esc(tr("Skills"))}</span><span class="rar">${esc(tr("{count} skills", { count: (S.catalog || []).length }))}</span>${incomplete ? `<span class="rar">${esc(tr("{count} partial / unverified references", { count: incomplete }))}</span>` : ""}<div class="note">${tr("Equipment skill descriptions and effects at every level. Skill levels add up across your equipment, up to the skill's maximum level. Use Missing / partial values to see the remaining numeric reference gaps.")}</div>`;
+    $("head").innerHTML = `<span class="big">${esc(tr("Skills"))}</span><span class="rar">${esc(tr("{count} skills", { count: (S.catalog || []).length }))}</span>${incomplete ? `<span class="rar">${esc(tr("{count} partial / unverified references", { count: incomplete }))}</span>` : ""}<div class="note">${tr("Skill descriptions and effects at every level. Filter with Missing / partial values to show only incomplete entries.")}</div>`;
     return;
   }
   if (S.mode === "planner") return renderPlanHead();
@@ -1293,10 +1293,7 @@ function renderHead() {
   if (S.mode === "rank") return renderRankHead();
   if (S.mode === "all") {
     const n = listedArmors().length, a = S.all;
-    let note = tr(`Finds, for every armor piece listed on the left and every augment option, the closest roll that passes the
-      filters, using all CPU cores. Wanted skills must be added by the augment itself (pieces that already have
-      them are not listed at 1 roll). <b>Rolls</b> = n means n−1 augments of that same piece and option first (pieces with the same
-      augment cost share the sequence).`);
+    let note = tr("Select conditions to filter armor augment results.");
     if (a && a.stale) note += ` <b style="color:var(--gold)">${esc(tr("Filters or list changed: press Search again."))}</b>`;
     else if (a && a.done && !a.error) note += ` ${esc(tr("Every piece without a result was checked up to {depth} rolls.", { depth: a.depth.toLocaleString() }))}`;
     $("head").innerHTML = `<span class="big">${esc(tr("All listed armor"))}</span><span class="rar">${esc(tr("{count} pieces", { count: n }))}</span>
@@ -1306,16 +1303,13 @@ function renderHead() {
   }
   const a = S.armors.find(x => x.id === S.settings.armor);
   if (!a) { $("head").innerHTML = `<span class="muted">${esc(tr("Select an armor piece."))}</span>`; return; }
-  const t = S.settings.type, tp = S.types.find(x => x.id === t);
-  const seed = S.pred && S.pred.types[t] && S.pred.types[t].seed !== undefined ? S.pred.types[t].seed : "";
-  const same = S.armors.filter(x => x.count && x.cost === a.cost).length;
   $("head").innerHTML = `
     ${mask(PARTS[a.part], "var(--gold)", partLabel(a.part))}<span class="big">${esc(a.name)}</span>
     <span>${a.slots.map(l => slot(l, false)).join("")}</span>
     <span>${a.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}<span>${esc(s.name)} Lv${s.level}</span></span>`).join("")}</span>
     <span class="rar">R${a.rarity}</span><span class="cost">cost${a.cost}</span>
     ${a.count ? `<span class="own">${esc(tr("✓ crafted ×{count}", { count: a.count }))}</span>` : `<span class="muted">${esc(tr("not crafted yet"))}</span>`}
-    <div class="note">${tr(`<b>Rolls</b> = 1 is the next "{type}" on this piece, 2 the one after, and so on. This sequence{generator} is shared by every armor piece with cost {cost} and the same augment option ({same} crafted in your box). Augmenting any of them moves it forward, so reload the save after each augment. Other options and costs can share this sequence too; follow the saved plan's order.`, { type: tp.name, generator: seed !== "" ? tr(" (generator {seed})", { seed }) : "", cost: a.cost, same })}</div>`;
+    <div class="note">${tr("Predicts augment results for the selected armor piece. <b>Rolls</b> = n means the n-th augment on this piece; note that some augments may change the game's prediction table, so reload the save after augmenting.")}</div>`;
 }
 
 function renderTabs() {
@@ -1632,9 +1626,7 @@ async function startRank() {
 
 function renderRankHead() {
   const n = listedArmors().length, p = currentPreset(), r = S.rank;
-  let note = tr(`Scores the next rolls of every augment option on the listed pieces with the preset's weights and keeps the
-    best roll of each piece and option. <b>Score</b> = the piece after the augment (its own skills, gains and losses, slots);
-    <b>Gain</b> = how much the augment adds or removes. Click a row to open that piece.`);
+  let note = tr("Scores and ranks each piece's augment results by the preset's weights; click a row to open that piece.");
   if (filtering()) note += ` ${esc(tr("Only rolls that pass the filters below are ranked (skill levels count the piece's own skills)."))}`;
   if (r && r.stale) note += ` <b style="color:var(--gold)">${esc(tr("Preset or pieces changed: press Rank again."))}</b>`;
   $("head").innerHTML = `<span class="big">${esc(tr("Ranking"))}</span><span class="rar">${esc(p.name)}</span><span class="rar">${esc(tr("{count} pieces", { count: n }))}</span>
@@ -1817,12 +1809,7 @@ function renderTalHead() {
   const m = talMethod();
   if (!m) return;
   const t = m.targeted ? m.targets.find(x => x.id === talTarget(m)) : null;
-  let note = tr(`<b>Talisman</b> 1 is the next talisman this method makes, 2 the one after, and so on, however many
-    talismans each meld gives or which materials you use: every method has its own sequence in the save, and only
-    melding with that method moves it. Reload the save after melding. <b>Score</b>: skills and slots weighted by the
-    preset (like the Ranking tab); <b>Rank</b>: its place by score among all the simulated talismans (equal scores
-    share a rank). <b>Perfection</b>: skill and
-    slot levels against the best talisman with the same skills (100% = god charm).`);
+  let note = tr("Predicts talisman melding results. <b>Rolls</b> = n means the n-th melding result of this piece.");
   if (t && t.pickRate < 100) note += ` ${tr("The skill you pick sticks {rate}% of the time; otherwise a random skill takes its place (marked <i>missed</i>).", { rate: t.pickRate })}`;
   if (m.id === 11) note += ` ${tr("Cyclus replaces a second skill equal to the picked one in a way the save cannot tell (marked <i>?</i>).")}`;
   const f = TF();
@@ -1939,13 +1926,7 @@ function renderInvHead() {
   const n = r && !r.error ? (invView() === "armor"
     ? tr("{count} armor pieces ({qurious} with qurious)", { count: r.armors.length, qurious: r.armors.filter(a => a.augmented).length })
     : tr("{count} talismans", { count: r.talismans.length })) : "";
-  const note = invView() === "armor"
-    ? tr(`Every armor piece in your box, with its qurious augments applied (changes in green / red). <b>Score</b>: its skills
-       and slots weighted by the preset, like the Ranking tab (defense is not counted); <b>Rank</b>: its place among all
-       your armor, <b>Part rank</b> among your pieces of the same part (equal scores share a rank).`)
-    : tr(`Every talisman in your box. <b>Score</b>: skills and slots weighted by the preset; <b>Rank</b>: its place among your
-       talismans; <b>Perfection</b>: skill and slot levels against the best talisman any melding method can make with the
-       same skills (<b>Best from</b>; 100% = god charm).`);
+  const note = tr("Scores and ranks every armor piece and talisman by the preset's weights.");
   $("head").innerHTML = `<span class="big">${esc(tr("Inventory"))}</span>${n ? `<span class="rar">${esc(n)}</span>` : ""}<div class="note">${note}</div>`;
 }
 
@@ -2442,12 +2423,7 @@ async function runBuild() {
 }
 function renderBuildHead() {
   const b = BS(), r = S.build;
-  let note = tr(`Armor sets with every wanted skill. Sets that need no rolls come first (game armor to craft, your armor
-    and talismans), then (with <b>Saved sets' pieces</b>) sets with the <span class="src plan">planned</span> pieces and talismans
-    of your saved sets, then the set that needs the fewest future rolls: <b>Qurious rolls</b> lets each armor piece take any of
-    its next N augments of every option, <b>Talisman rolls</b> any of the next N talismans of every melding method. Only
-    the closest sets are shown (equal rolls: the best {best} first); decorations go
-    in the smallest slot that fits, so the biggest slots stay free.`, { best: b.sortBy === "score" ? tr("score") : tr("defense") });
+  let note = tr("Finds armor sets with every wanted skill, fewest rolls first.");
   if (r && r.stale) note += ` <b style="color:var(--gold)">${esc(tr("Options changed: press Search again."))}</b>`;
   if (r && r.stopped) note += ` <b style="color:var(--gold)">${esc(tr("You stopped the search: these are the sets found so far, there may be closer ones."))}</b>`;
   else if (r && r.complete === false) note += r.sets && r.sets.length
@@ -2539,7 +2515,7 @@ function renderOptHead() {
   const c = S.optCurrent, cur = c && !c.error && c.current;
   $("head").innerHTML = `<span class="big">${cur ? esc(cur.name) : esc(tr("My Loadouts"))}</span>${cur && cur.weaponName ? `<span class="muted">${esc(cur.weaponName)}</span>` : ""}
     ${cur ? `<span class="spacer" style="flex:1"></span><button class="btn" id="lshareskills">${esc(tr("Share skills"))}</button><button class="btn gold" id="lagain" title="${esc(tr("Open the Set builder with all this loadout's skills and its weapon slots"))}">${esc(tr("Search again"))}</button>` : ""}
-    <div class="note">${tr("Your loadouts as they are in the save: pick one on the left to see its pieces, decorations and skills. <b>Search again</b> opens the Set builder with all its skills (each at its level) and its weapon slots.")}</div>`;
+    <div class="note">${tr("Your loadouts from the save. Click Search again to re-search this loadout in the Set builder.")}</div>`;
 }
 function renderOptTable() {
   const c = S.optCurrent;
@@ -2735,12 +2711,7 @@ async function runPlan() {
 }
 function renderPlanHead() {
   $("head").innerHTML = `<span class="big">${esc(tr("Saved sets & planner"))}</span>${(S.saved || []).length ? `<span class="rar">${esc(tr("{count} saved", { count: S.saved.length }))}</span>` : ""}
-    <div class="note">${tr(`Tick the sets you want and press <b>Make plan</b>: what to roll, in which order, from the save as it is now, and
-    what it costs. <b>What moves what</b>: each augment cost (10, 12 … 20) and option (Augment, Stability, Skills+, Slots+) has its own
-    sequence selected by the game; some costs and options share it. Follow each route's order and the option shown on every step. Inside one sequence the order matters: every augment
-    moves it by a different amount depending on what it rolls (and sometimes on the piece), so the planner walks each sequence with the
-    pieces really augmented, finds every wanted augment again and picks the order that needs the fewest augments. Talismans: Qurious
-    Melding—Vigor has one sequence; Cyclus one per grade of the picked skill (C, B, A, S): every skill of that grade moves the same one.`)}</div>`;
+    <div class="note">${tr("Tick the saved sets and press <b>Make plan</b>: the augments to do, in order, from the save as it is now, and what they cost.")}</div>`;
 }
 function resultCell(r) {
   const bits = r.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}<span class="nm">${esc(s.name)}</span> ${signed(s.delta)}</span>`);
