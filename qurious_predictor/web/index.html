@@ -169,7 +169,9 @@ tr.click { cursor: pointer; }
 /* right side */
 .head { padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; border-bottom: 1px solid var(--line); }
 .head .headgroup { display: inline-flex; align-items: center; gap: 9px; }
-.head .big { font-size: 18px; font-weight: 700; color: var(--gold); }
+/* The 18px title's glyphs sit lower than the 14px skill text; nudge both so their ink centers line up. */
+.head .big { font-size: 18px; font-weight: 700; color: var(--gold); position: relative; top: -1px; }
+.head .sk { position: relative; top: 2px; }
 .head .note { width: 100%; color: var(--muted); font-size: 12px; }
 .tabs { display: flex; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--line2); }
 .tab { border: 1px solid var(--line); border-bottom: none; border-radius: 5px 5px 0 0; padding: 7px 14px; cursor: pointer;
