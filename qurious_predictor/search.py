@@ -37,16 +37,20 @@ REPORT_EVERY = 0.25   # seconds between progress messages
 # ---- filters ---------------------------------------------------------------------------------------
 
 def skill_groups(filters: dict) -> list[list[tuple[int, int]]]:
-    """``filters["skills"]`` as AND-of-OR groups: [[(id, min level), ...], ...].
+    """``filters["skills"]`` as AND-of-OR groups: [[(id, level), ...], ...].
 
-    Each group needs one of its skills at that level or higher on the piece after the augment; every
-    group must hold. With ``filters["gainOnly"]`` the augment itself must also raise that skill.
+    A positive level needs the skill at that level or higher on the piece after the augment. A
+    negative level means the skill is lost down to exactly ``-level``. Every group must hold; with
+    ``filters["gainOnly"]`` a positive goal also needs the augment itself to raise that skill.
     Older settings stored a flat list of {id, level}: each becomes its own group.
     """
     groups = []
     for g in filters.get("skills") or []:
         items = g if isinstance(g, list) else [g]
-        goals = [(int(w["id"]), max(1, int(w.get("level") or 1))) for w in items]
+        goals = []
+        for w in items:
+            level = int(w.get("level") or 1)
+            goals.append((int(w["id"]), level if level < 0 else max(1, level)))
         if goals:
             groups.append(goals)
     return groups
@@ -74,17 +78,22 @@ def reachable(armor: dict, filters: dict, tables: engine.Tables, add_tables: set
 
     def possible(sid: int, level: int) -> bool:
         top = max_levels.get(sid, 99) + 1
-        if level > top:
+        target = -level if level < 0 else level
+        if target > top:
             return False
-        if level <= base.get(sid, 0) and not gain:
+        if target <= base.get(sid, 0) and not gain:
             return True
         return sid in addable and (room or sid in base) and base.get(sid, 0) < top
 
+    def already_met(sid: int, level: int) -> bool:
+        own = base.get(sid, 0)
+        return own == -level if level < 0 else own >= level
+
     if not all(any(possible(sid, level) for sid, level in g) for g in groups):
         return []  # some group can never be met on this piece
-    # Stability never adds skills: it only works when every group is already met by the piece.
-    needs_add = any(gain or all(level > base.get(sid, 0) for sid, level in g) for g in groups)
-    return [t for t in engine.TYPE_NAMES if not (t == engine.TYPE_STABILITY and needs_add)]
+    # Stability never touches skills: it only works when every group is already met by the piece.
+    needs_change = gain or any(not any(already_met(sid, level) for sid, level in g) for g in groups)
+    return [t for t in engine.TYPE_NAMES if not (t == engine.TYPE_STABILITY and needs_change)]
 
 
 def matcher(armor: dict, filters: dict):
@@ -96,13 +105,16 @@ def matcher(armor: dict, filters: dict):
     no_loss, no_neg = filters.get("noSkillLoss"), filters.get("noNegRes")
     gain = bool(filters.get("gainOnly"))  # the augment itself must raise the skill
 
+    def meets(final: int, change: int, level: int) -> bool:
+        # A negative level asks for the skill to be lost down to exactly that level.
+        return final == -level if level < 0 else final >= level and (not gain or change > 0)
+
     def ok(s: engine.Summary) -> bool:
         delta = {}
         for sid, v in s.skills:
             delta[sid] = delta.get(sid, 0) + v
         for g in groups:
-            if not any(base_lv.get(sid, 0) + delta.get(sid, 0) >= level and (not gain or delta.get(sid, 0) > 0)
-                       for sid, level in g):
+            if not any(meets(base_lv.get(sid, 0) + delta.get(sid, 0), delta.get(sid, 0), level) for sid, level in g):
                 return False
         if no_loss and any(v < 0 for v in delta.values()):
             return False

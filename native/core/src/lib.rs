@@ -484,7 +484,8 @@ fn skill_delta(s: &Summary) -> Vec<(i32, i32)> {
     d
 }
 
-/// Filter of `search.matcher`: AND of OR groups of (skill, minimum level), and the other filters.
+/// Filter of `search.matcher`: AND of OR groups of (skill, level), and the other filters.
+/// A positive level is a minimum; a negative level is the exact level the skill must be lost to.
 #[derive(Clone, Debug, Default)]
 pub struct Filter {
     pub groups: Vec<Vec<(i32, i32)>>,
@@ -518,7 +519,14 @@ impl Matcher {
         let delta = skill_delta(s);
         let d = |sid: i32| delta.iter().find(|(x, _)| *x == sid).map(|e| e.1).unwrap_or(0);
         for g in &f.groups {
-            if !g.iter().any(|&(sid, level)| self.base(sid) + d(sid) >= level && (!f.gain_only || d(sid) > 0)) {
+            if !g.iter().any(|&(sid, level)| {
+                let final_lv = self.base(sid) + d(sid);
+                if level < 0 {
+                    final_lv == -level
+                } else {
+                    final_lv >= level && (!f.gain_only || d(sid) > 0)
+                }
+            }) {
                 return false;
             }
         }
@@ -629,6 +637,17 @@ mod tests {
         assert_eq!(apply_slot_bonus(&[2], 1), vec![2, 1]);
         assert_eq!(apply_slot_bonus(&[3, 1, 1], 2), vec![4, 2, 1]);
         assert_eq!(expand_slots(&[0, 1, 0, 1]), vec![4, 2]);
+    }
+
+    #[test]
+    fn negative_level_needs_the_exact_skill_loss() {
+        let filter = Filter { groups: vec![vec![(10, -2)]], ..Default::default() };
+        let m = Matcher::new(&[(10, 3)], &[0, 0, 0, 0], filter);
+        let with = |skills: Vec<(i32, i32)>| Summary { skills, ..Default::default() };
+        assert!(m.matches(&with(vec![(10, -1)])));   // 3 -> 2
+        assert!(!m.matches(&with(vec![])));           // still 3
+        assert!(!m.matches(&with(vec![(10, -2)])));  // 3 -> 1
+        assert!(!m.matches(&with(vec![(10, 1)])));   // 3 -> 4
     }
 
     #[test]

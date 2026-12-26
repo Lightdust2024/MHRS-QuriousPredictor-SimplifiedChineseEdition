@@ -225,9 +225,9 @@ class Api(SetsMixin):
         for g in search.skill_groups(filters):
             for sid, level in g:
                 name, max_lv = self._skill(sid)["name"], self.tables.max_levels.get(sid, 99) + 1
-                if level > max_lv:
+                if abs(level) > max_lv:
                     problems.append(self._tr("{name} only goes up to Lv{level}.", name=name, level=max_lv))
-                elif sid not in addable and not any(lv >= level for a in armors for s, lv in a["skills"] if s == sid):
+                elif level > 0 and sid not in addable and not any(lv >= level for a in armors for s, lv in a["skills"] if s == sid):
                     problems.append(self._tr("Qurious crafting cannot add {name}.", name=name))
         return problems
 
@@ -266,7 +266,9 @@ class Api(SetsMixin):
     def scan_all_start(self, armor_ids: list, filters: dict, limit: int = 5_000_000):
         """First matching roll of every augment option on every listed piece (closest first)."""
         # Pieces that already have the skill would all match at roll #1: only augments that add it count.
-        return self._start([str(a) for a in armor_ids], {**filters, "gainOnly": True}, 1, limit)
+        # A negative level asks for a loss, so the "must add it" rule cannot apply.
+        gain_only = not any(level < 0 for g in search.skill_groups(filters) for _, level in g)
+        return self._start([str(a) for a in armor_ids], {**filters, "gainOnly": gain_only}, 1, limit)
 
     # ---- ranking ------------------------------------------------------------------------------------
 

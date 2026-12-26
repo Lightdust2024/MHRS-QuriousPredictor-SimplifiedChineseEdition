@@ -783,7 +783,8 @@ function slot(lv, up) {
 }
 const signed = v => `<span class="val ${v > 0 ? "pos" : v < 0 ? "neg" : "zero"}">${v > 0 ? "+" + v : v}</span>`;
 /* ---- filters --------------------------------------------------------------------------------- */
-/* skills = AND of OR groups: [[{id, level}, ...], ...]; level = minimum level on the piece after the augment. */
+/* skills = AND of OR groups: [[{id, level}, ...], ...]; a positive level is the minimum after the augment,
+   a negative level is the exact level the skill must be lost to. */
 const EMPTY_FILTERS = { skills: [], slots: [0, 0, 0], minDef: null, noSkillLoss: false, noNegRes: false };
 const LIST_DEFAULTS = { ownedOnly: false, rarity: 0, part: -1 };
 // The Ranking tab has its own filters; the other two tabs share theirs.
@@ -892,14 +893,20 @@ function updateLevels() {
   const a = S.mode === "piece" ? S.armors.find(x => x.id === S.settings.armor) : null;
   const have = s && a ? (a.skills.find(k => k.id === s.id) || { level: 0 }).level : 0;
   // One augment can raise the same skill more than once (seen in game), so every level up to the
-  // skill's max is possible; levels far above the piece's own are just rarer.
+  // skill's max is possible; levels far above the piece's own are just rarer. Levels below the
+  // piece's own ask for losing the skill down to exactly that level; its own level is not selectable.
   const items = [...Array(max).keys()].map(i => {
     const lv = i + 1;
-    const hint = !a ? "" : lv <= have ? tr("on piece") : lv > have + 1 ? tr("rare") : "";
-    return { value: lv, text: "Lv" + lv,
-      html: `<span>≥ Lv ${lv}</span>${hint ? `<span class="hint">${hint}</span>` : ""}` };
+    if (a && lv === have)
+      return { value: lv, text: "Lv" + lv, disabled: true,
+        html: `<span>${esc(tr("on piece"))}</span>`, selectedHtml: `<span>Lv ${lv}</span>` };
+    const loss = a && lv < have;
+    const hint = a && !loss && lv > have + 1 ? tr("rare") : "";
+    const label = `${loss ? "=" : "≥"} Lv ${lv}`;
+    return { value: lv, text: "Lv" + lv, selectedHtml: `<span>${label}</span>`,
+      html: `<span>${label}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ""}` };
   });
-  levelPick.setItems(items, a ? Math.min(Math.max(1, have + 1), max) : 1);
+  levelPick.setItems(items, !a ? 1 : have > 0 ? (have < max ? have + 1 : null) : 1);
 }
 
 function syncFilterUi() {
@@ -912,7 +919,7 @@ function syncFilterUi() {
   $("orskill").style.opacity = f.skills.length ? 1 : .45;
   $("wanted").innerHTML = f.skills.map((g, gi) => `<span class="want">${g.map((w, wi) => {
     const s = S.skills.find(x => x.id === w.id) || { name: "#" + w.id, color: 0 };
-    return `${wi ? `<span class="or">${esc(tr("or"))}</span>` : ""}${skillIcon(s.color, s.name)}${esc(s.name)}<b style="color:var(--gold);margin-left:4px">≥ Lv${w.level}</b><button data-unwant="${gi}:${wi}" title="${esc(tr("Remove"))}">✕</button>`;
+    return `${wi ? `<span class="or">${esc(tr("or"))}</span>` : ""}${skillIcon(s.color, s.name)}${esc(s.name)}<b style="color:var(--gold);margin-left:4px">${w.level < 0 ? "=" : "≥"} Lv${Math.abs(w.level)}</b><button data-unwant="${gi}:${wi}" title="${esc(tr("Remove"))}">✕</button>`;
   }).join("")}</span>`).join(`<span class="and">${esc(tr("and"))}</span>`);
   showSearchUi();
 }
@@ -926,8 +933,12 @@ function setFilters(patch) {
 }
 
 function addSkill(asOr) {
-  if (skillPick.value === null) return;
-  const w = { id: skillPick.value, level: levelPick.value || 1 };
+  if (skillPick.value === null || levelPick.value === null) return;
+  const s = S.skills.find(x => x.id === skillPick.value);
+  const a = S.mode === "piece" ? S.armors.find(x => x.id === S.settings.armor) : null;
+  const have = s && a ? (a.skills.find(k => k.id === s.id) || { level: 0 }).level : 0;
+  const lv = levelPick.value;
+  const w = { id: skillPick.value, level: have > 0 && lv < have ? -lv : lv };
   const groups = F().skills.map(g => g.filter(x => x.id !== w.id)).filter(g => g.length);
   if (asOr && groups.length) groups[groups.length - 1].push(w); else groups.push([w]);
   setFilters({ skills: groups });

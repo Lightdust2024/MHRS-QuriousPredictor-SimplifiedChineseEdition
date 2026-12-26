@@ -21,6 +21,10 @@ def test_old_flat_skill_list_becomes_and_groups():
     assert search.skill_groups({"skills": [{"id": 1, "level": 2}, {"id": 3}]}) == [[(1, 2)], [(3, 1)]]
 
 
+def test_negative_level_keeps_its_sign_as_a_loss_goal():
+    assert search.skill_groups({"skills": [[{"id": 10, "level": -2}]]}) == [[(10, -2)]]
+
+
 def test_or_group_needs_any_skill():
     ok = search.matcher(ARMOR, filters(skills=[[{"id": MOH, "level": 1}, {"id": FB, "level": 1}]]))
     assert ok(summary([(FB, 1)]))
@@ -39,6 +43,21 @@ def test_level_is_a_minimum_including_the_piece_own_skill():
     assert ok(summary())                 # the piece already has it at Lv1
     assert ok(summary([(10, 1)]))        # Lv2 is also >= Lv1
     assert not ok(summary([(10, -1)]))   # lost it
+
+
+def test_negative_level_needs_the_skill_lost_to_exactly_that_level():
+    armor = {**ARMOR, "skills": [[10, 3]]}
+    ok = search.matcher(armor, filters(skills=[[{"id": 10, "level": -2}]]))
+    assert ok(summary([(10, -1)]))       # 3 -> 2, the exact lost level
+    assert not ok(summary())             # still 3
+    assert not ok(summary([(10, -2)]))   # 3 -> 1, too far
+    assert not ok(summary([(10, 1)]))    # 3 -> 4, raised instead
+
+
+def test_gain_only_only_applies_to_a_minimum_level_goal():
+    armor = {**ARMOR, "skills": [[10, 3]]}
+    ok = search.matcher(armor, filters(skills=[[{"id": 10, "level": -2}]], gainOnly=True))
+    assert ok(summary([(10, -1)]))
 
 
 def test_gain_only_needs_the_augment_to_add_the_skill():
@@ -60,3 +79,5 @@ def test_reachable_skips_stability_and_tables_without_skill_adds():
     have = filters(skills=[[{"id": 10, "level": 1}]])
     assert engine.TYPE_STABILITY in search.reachable(ARMOR, have, tables, adds)
     assert engine.TYPE_STABILITY not in search.reachable(ARMOR, {**have, "gainOnly": True}, tables, adds)
+    lost = filters(skills=[[{"id": 10, "level": -2}]])
+    assert engine.TYPE_STABILITY not in search.reachable({**ARMOR, "skills": [[10, 3]]}, lost, tables, adds)
