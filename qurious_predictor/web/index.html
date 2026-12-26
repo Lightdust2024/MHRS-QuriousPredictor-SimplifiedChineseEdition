@@ -214,6 +214,7 @@ td.skills .sk { white-space: nowrap; margin: 1px 12px 1px 0; }
 .flabel { color: var(--gold2); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 .btn.gold { background: linear-gradient(180deg, #8a6a2c, #5d461b); border-color: var(--gold); color: #fff3d6; font-weight: 600; }
 .wantlist { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.predbar .wantlist { justify-content: flex-end; }
 
 /* custom dropdown */
 .picker { position: relative; display: inline-block; }
@@ -466,6 +467,12 @@ input.rollsin { width: 84px; }
     <label for="talcount" class="flabel">Talismans</label>
     <input id="talcount" type="number" min="1" max="100000000" step="1000" style="width:120px" title="Up to 100,000,000 (a few seconds per 20 million)">
   </div>
+  <span class="spacer"></span>
+  <span id="wanted" class="wantlist"></span>
+  <span id="progress" class="muted"></span>
+  <button class="btn gold" id="searchall" style="display:none">Search</button>
+  <button class="btn" id="stop" style="display:none">Stop</button>
+  <button class="btn" id="clear" style="display:none">Clear filters</button>
 </div>
 <main>
   <section class="frame col" id="listcol">
@@ -672,7 +679,6 @@ input.rollsin { width: 84px; }
         <div class="picker" id="levelpick" style="width:78px"></div>
         <button class="btn gold" id="addskill" title="Also require this skill (AND)">Add</button>
         <button class="btn" id="orskill" title="Accept this skill instead of the last one added (OR)">Or</button>
-        <span id="wanted" class="wantlist"></span>
       </div>
       <div class="frow">
         <span class="flabel">Slots at least</span>
@@ -685,11 +691,6 @@ input.rollsin { width: 84px; }
         <input id="mindef" type="number" step="1" placeholder="any" style="width:76px">
         <label class="toggle"><input type="checkbox" id="noloss"><span></span>No skill loss</label>
         <label class="toggle"><input type="checkbox" id="noneg"><span></span>No negative resistance</label>
-        <span class="spacer"></span>
-        <span id="progress" class="muted"></span>
-        <button class="btn gold" id="searchall" style="display:none">Search</button>
-        <button class="btn" id="stop" style="display:none">Stop</button>
-        <button class="btn" id="clear" style="display:none">Clear filters</button>
       </div>
     </div>
     <div class="table" id="table"></div>
@@ -917,10 +918,18 @@ function syncFilterUi() {
   $("noneg").checked = !!f.noNegRes;
   $("orskill").disabled = !f.skills.length;
   $("orskill").style.opacity = f.skills.length ? 1 : .45;
-  $("wanted").innerHTML = f.skills.map((g, gi) => `<span class="want">${g.map((w, wi) => {
+  const wants = f.skills.map((g, gi) => `<span class="want">${g.map((w, wi) => {
     const s = S.skills.find(x => x.id === w.id) || { name: "#" + w.id, color: 0 };
     return `${wi ? `<span class="or">${esc(tr("or"))}</span>` : ""}${skillIcon(s.color, s.name)}${esc(s.name)}<b style="color:var(--gold);margin-left:4px">${w.level < 0 ? "=" : "≥"} Lv${Math.abs(w.level)}</b><button data-unwant="${gi}:${wi}" title="${esc(tr("Remove"))}">✕</button>`;
-  }).join("")}</span>`).join(`<span class="and">${esc(tr("and"))}</span>`);
+  }).join("")}</span>`);
+  const remove = key => `<button data-unwant="${key}" title="${esc(tr("Remove"))}">✕</button>`;
+  if (f.slots.some(x => x))
+    wants.push(`<span class="want" title="${esc(tr("Slots at least"))}"><span class="flabel">${esc(tr("Slots at least"))}</span>${f.slots.filter(x => x).map(lv => slot(lv, false)).join("")}${remove("slots")}</span>`);
+  if (f.minDef !== null)
+    wants.push(`<span class="want">${esc(tr("Defense ≥"))} <b style="color:var(--gold)">${f.minDef}</b>${remove("mindef")}</span>`);
+  if (f.noSkillLoss) wants.push(`<span class="want">${esc(tr("No skill loss"))}${remove("noloss")}</span>`);
+  if (f.noNegRes) wants.push(`<span class="want">${esc(tr("No negative resistance"))}${remove("noneg")}</span>`);
+  $("wanted").innerHTML = wants.join(`<span class="and">${esc(tr("and"))}</span>`);
   showSearchUi();
 }
 
@@ -1161,6 +1170,7 @@ function renderModes() {
   $("loadcol").style.display = S.mode === "optimizer" ? "" : "none";
   $("presetcol").style.display = rank ? "" : "none";
   $("filterbar").style.display = full || S.mode === "optimizer" ? "none" : "";
+  $("wanted").style.display = $("filterbar").style.display;
   $("rankbar").style.display = rank ? "" : "none";
   for (const [bar, mode] of [["weaponbar", "weapons"], ["skillbar", "skills"], ["talbar", "talisman"], ["invbar", "inventory"], ["buildbar", "builder"], ["planbar", "planner"], ["expbar", "export"]])
     $(bar).style.display = S.mode === mode ? "" : "none";
@@ -1288,8 +1298,9 @@ async function poll() {
 }
 
 function showSearchUi() {
-  $("stop").style.display = S.searching && S.job && S.job.kind !== "rank" ? "" : "none";
-  $("clear").style.display = filtering() ? "" : "none";
+  const filterMode = ["piece", "all", "rank"].includes(S.mode);
+  $("stop").style.display = filterMode && S.searching && S.job && S.job.kind !== "rank" ? "" : "none";
+  $("clear").style.display = filterMode && filtering() ? "" : "none";
   $("searchall").style.display = S.mode === "all" ? "" : "none";
   $("searchall").textContent = S.all && !S.all.stale && !S.searching && S.all.results ? tr("Search again") : tr("Search");
   let p = "";
@@ -1443,7 +1454,14 @@ document.addEventListener("click", e => {
     S.settings.type = +el.dataset.type; api().save_settings({ type: S.settings.type });
     renderHead(); renderTabs(); renderTable();
   }
-  else if (el.dataset.unwant !== undefined) { const [g, w] = el.dataset.unwant.split(":").map(Number); removeSkill(g, w); }
+  else if (el.dataset.unwant !== undefined) {
+    const key = el.dataset.unwant;
+    if (key === "slots") setFilters({ slots: [0, 0, 0] });
+    else if (key === "mindef") setFilters({ minDef: null });
+    else if (key === "noloss") setFilters({ noSkillLoss: false });
+    else if (key === "noneg") setFilters({ noNegRes: false });
+    else { const [g, w] = key.split(":").map(Number); removeSkill(g, w); }
+  }
 });
 function listChanged() {
   renderArmors();
