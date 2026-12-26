@@ -138,7 +138,6 @@ th.click { cursor: pointer; }
   color: var(--muted); background: #18140f; font-weight: 600; letter-spacing: .03em; }
 .mode.on { color: var(--gold); background: linear-gradient(180deg, #4a3b22, #2a2216); border-color: var(--line2); }
 .or { color: var(--gold2); font-size: 12px; font-style: italic; margin: 0 2px; }
-.and { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 td.arm { white-space: nowrap; }
 td.arm .opt { color: var(--gold2); font-size: 12px; margin-left: 26px; }
 td.arm .base { display: flex; flex-wrap: wrap; gap: 0 8px; margin: 2px 0 0 26px; font-size: 12px; color: var(--muted); }
@@ -928,7 +927,7 @@ function syncFilterUi() {
     wants.push(`<span class="want">${esc(tr("Defense ≥"))} <b style="color:var(--gold)">${f.minDef}</b>${remove("mindef")}</span>`);
   if (f.noSkillLoss) wants.push(`<span class="want">${esc(tr("No skill loss"))}${remove("noloss")}</span>`);
   if (f.noNegRes) wants.push(`<span class="want">${esc(tr("No negative resistance"))}${remove("noneg")}</span>`);
-  $("wanted").innerHTML = wants.join(`<span class="and">${esc(tr("and"))}</span>`);
+  $("wanted").innerHTML = wants.join("");
   showSearchUi();
 }
 
