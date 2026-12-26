@@ -870,5 +870,5 @@ MESSAGES = {
     "· in your box with the wanted result: not looked for again": "· 道具箱中已有需求结果：不再重复寻找",
     "· {count} pieces: every roll goes on a new copy, the pieces you have and use are never touched": "· {count} 件装备：每次炼金都作用于新副本，你现有并使用的装备不会被改动",
     "⇄ Change piece · {count}": "⇄ 更换装备 · {count}",
-    "✓ crafted ×{count}": "✓ 已制作 ×{count}",
+    "crafted ×{count}": "已制作 ×{count}",
 }

@@ -1102,7 +1102,7 @@ function renderArmors() {
     <div class="armor ${S.mode === "piece" && a.id === S.settings.armor ? "sel" : ""}" data-id="${a.id}">
       <div class="armorlead">
         ${mask(PARTS[a.part], rarityColor(a.rarity), partLabel(a.part))}
-        ${a.count ? `<div class="own" title="${esc(tr("Crafted"))}">✓ ×${a.count}</div>` : ""}
+        ${a.count ? `<div class="own" title="${esc(tr("Crafted"))}">×${a.count}</div>` : ""}
       </div>
       <div style="min-width:0">
         <div class="armortop">
@@ -1302,7 +1302,7 @@ function renderHead() {
     <span>${a.slots.map(l => slot(l, false)).join("")}</span>
     <span>${a.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}<span>${esc(s.name)} Lv${s.level}</span></span>`).join("")}</span>
     <span class="headgroup"><span class="rar" style="color:${rarityColor(a.rarity)}">R${a.rarity}</span><span class="cost">cost${a.cost}</span></span>
-    ${a.count ? `<span class="own">${esc(tr("✓ crafted ×{count}", { count: a.count }))}</span>` : `<span class="muted">${esc(tr("not crafted yet"))}</span>`}
+    ${a.count ? `<span class="own">${esc(tr("crafted ×{count}", { count: a.count }))}</span>` : `<span class="muted">${esc(tr("not crafted yet"))}</span>`}
     <div class="note">${tr("Predicts augment results for the selected armor piece. <b>Rolls</b> = n means the n-th augment on this piece; note that some augments may change the game's prediction table, so reload the save after augmenting.")}</div>`;
 }
 
@@ -1384,7 +1384,7 @@ function renderAllTable() {
       return `<tr class="match click" data-goto="${e.armor}:${e.type}" title="${esc(tr("Open this piece"))}">
         <td class="n">${e.n.toLocaleString()}</td>
         <td class="arm">${mask(PARTS[arm.part], rarityColor(arm.rarity), partLabel(arm.part))} <span class="nm">${esc(arm.name)}</span>
-          <span class="muted"> <span style="color:${rarityColor(arm.rarity)}">R${arm.rarity}</span></span>${arm.count ? ` <span class="own">✓</span>` : ""}
+          <span class="muted"> <span style="color:${rarityColor(arm.rarity)}">R${arm.rarity}</span></span>${arm.count ? ` <span class="own">×${arm.count}</span>` : ""}
           <div class="opt">${esc(typeName(e.type))}</div>
           <div class="base" title="${esc(tr("Slots and skills the piece already has"))}"><span class="bslots">${(arm.slots || []).map(l => slot(l, false)).join("")}</span>${(arm.skills || []).map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} ${s.level}</span>`).join("")}</div></td>${rowCells(e.row, ws)}</tr>`;
     }).join("") + `</tbody></table>` +
@@ -1688,7 +1688,7 @@ function renderRankTable() {
         <td class="gn"><span class="${e.gain > 0 ? "pos" : e.gain < 0 ? "neg" : "zero"}">${e.gain > 0 ? "+" : ""}${fmt(e.gain)}</span></td>
         <td class="n">${e.n.toLocaleString()}</td>
         <td class="arm">${mask(PARTS[arm.part], rarityColor(arm.rarity), partLabel(arm.part))} <span class="nm">${esc(arm.name)}</span>
-          <span class="muted"> <span style="color:${rarityColor(arm.rarity)}">R${arm.rarity}</span></span>${arm.count ? ` <span class="own">✓</span>` : ""}
+          <span class="muted"> <span style="color:${rarityColor(arm.rarity)}">R${arm.rarity}</span></span>${arm.count ? ` <span class="own">×${arm.count}</span>` : ""}
           <div class="opt">${esc(typeName(e.type))}</div>
           <div class="base" title="${esc(tr("Slots and skills the piece already has"))}"><span class="bslots">${(arm.slots || []).map(l => slot(l, false)).join("")}</span>${(arm.skills || []).map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} ${s.level}</span>`).join("")}</div></td>
         <td>${img(e.row.def < 0 ? "defense_down" : "defense", tr("Defense"), e.row.def ? "" : "off")} ${signed(e.row.def)}</td>
