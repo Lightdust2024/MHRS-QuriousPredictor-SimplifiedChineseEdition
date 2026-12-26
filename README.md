@@ -125,6 +125,8 @@ python -m venv .venv
 
 修改 Rust 代码后，需要再次运行 `pip install -e .`。没有编译好的引擎时，应用会回退到（较慢的）Python 实现；设置 `QURIOUS_ENGINE=python` 可强制使用 Python 实现。
 
+在 Edge / Chrome 浏览器里调试界面：运行 `.venv/Scripts/python scripts/serve_web.py`（可加 `--port 8766`、`--open`），然后打开打印出的地址（默认 `http://127.0.0.1:8765/`）。这个开发服务器会把页面调用的 `window.pywebview.api` 转发到同一个 Python 后端，因此可以像正式窗口一样查看各个标签页并使用浏览器开发者工具；原生文件对话框（选择游戏目录、另存为）在该模式下不可用，正式使用仍请用桌面窗口。
+
 测试：`.venv/Scripts/python -m pytest` 和 `cargo test --manifest-path native/Cargo.toml`。Rust 引擎会在合成表上逐次炼化（连同生成器状态）与 Python 实现对比；有游戏时（`MHR_GAME_DIR`）还会覆盖每件防具，有录制数据时（`MHR_QURIOUS_DATA` = 存放探测输出的文件夹）还会对比游戏内追踪记录。缺少游戏或录制数据的测试会被跳过。
 
 构建可执行文件（GitHub Actions 也会在 `v*` 标签上执行）：

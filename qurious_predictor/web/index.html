@@ -20,6 +20,10 @@ button, input, select { font: inherit; color: var(--text); }
   border-radius: 6px; box-shadow: inset 0 0 0 1px #00000060, 0 2px 10px #0008; }
 .frame > h2 { margin: 0; padding: 7px 12px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
   color: var(--gold); border-bottom: 1px solid var(--line); background: linear-gradient(90deg, #3b2f1d, transparent); }
+.listhead { display: flex; align-items: center; gap: 8px; padding: 7px 12px; border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, #3b2f1d, transparent); }
+.listhead h2 { margin: 0; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); white-space: nowrap; }
+.listhead input { flex: 1; min-width: 0; }
 
 /* top bar */
 header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 10px 14px; border-bottom: 1px solid var(--line2);
@@ -86,21 +90,22 @@ main { flex: 1; display: grid; grid-template-columns: 440px minmax(0, 1fr); gap:
 .loadrow .lp { display: inline-flex; align-items: center; gap: 3px; }
 .loadrow .lp.none { color: var(--dim); }
 .loadrow .lp .tint { width: 15px; height: 15px; }
-.armor { display: grid; grid-template-columns: 28px 1fr auto; align-items: start; gap: 8px; padding: 7px 10px;
+.armor { display: grid; grid-template-columns: 28px 1fr; align-items: start; gap: 8px; padding: 7px 10px;
   border-bottom: 1px solid #2c251a; cursor: pointer; }
-.armor > .tint { margin-top: 1px; }
+.armorlead { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.armorlead > .tint { margin-top: 1px; }
 .armor:hover { background: var(--hover); }
 .armor.sel { background: linear-gradient(90deg, #4a3a20, var(--sel)); box-shadow: inset 3px 0 0 var(--gold); }
 .armor .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.armor .armortop { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.armor .armortop .nm { flex: 1 1 auto; min-width: 0; }
 .armor .sub { display: flex; gap: 2px; align-items: center; color: var(--muted); font-size: 12px; margin-top: 1px; }
+.armor .armortop .sub { flex: none; margin-top: 0; }
 .armor .askills { display: flex; flex-wrap: wrap; gap: 1px 10px; font-size: 12.5px; color: var(--text); margin-top: 2px; }
 .armor .askills .sk { margin: 0; gap: 3px; }
 .armor .askills .tint { width: 18px; height: 18px; }
 .armor .askills b { color: var(--gold); font-weight: 600; }
-.armor .own { font-size: 12px; color: var(--up); white-space: nowrap; }
-.group { position: sticky; top: 0; z-index: 1; padding: 4px 10px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
-  color: var(--gold); background: linear-gradient(90deg, #3b2f1d, #1d1811); border-bottom: 1px solid var(--line2); }
-.group span { color: var(--muted); text-transform: none; letter-spacing: 0; margin-left: 6px; }
+.armor .own { font-size: 11px; color: var(--up); white-space: nowrap; line-height: 1.2; }
 .cost { font-size: 12px; color: var(--gold2); border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; }
 .rar { font-size: 12px; color: var(--gold); border: 1px solid var(--line2); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
 .modes { display: flex; gap: 4px; padding: 8px 14px 0; border-bottom: 1px solid var(--line2); background: #15110c; }
@@ -195,7 +200,6 @@ td.skills .sk { white-space: nowrap; margin: 1px 12px 1px 0; }
 .sk.wanted .nm { color: var(--up); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .empty { padding: 40px; text-align: center; color: var(--muted); }
 .muted { color: var(--muted); }
-#status { padding: 4px 14px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); background: #110e0a; }
 .loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000a;
   color: var(--gold); font-size: 16px; z-index: 5; }
 .slots .tint { width: 26px; height: 26px; margin-right: 1px; }
@@ -457,9 +461,8 @@ input.rollsin { width: 84px; }
 </div>
 <main>
   <section class="frame col" id="listcol">
-    <h2 id="listtitle">Armor</h2>
+    <div class="listhead"><h2 id="listtitle">Armor</h2><input id="afilter" type="text" placeholder="Search armor or skill…"></div>
     <div class="filters">
-      <input id="afilter" type="text" placeholder="Search armor or skill…">
       <div class="chips" id="parts"></div>
       <div class="frow"><div class="chips" id="rarities"></div><span class="spacer"></span>
         <label class="toggle" title="Only pieces you have crafted"><input type="checkbox" id="ownedonly"><span></span>Crafted only</label></div>
@@ -680,7 +683,6 @@ input.rollsin { width: 84px; }
     <div class="table" id="table"></div>
   </section>
 </main>
-<div id="status"></div>
 <div class="modal" id="bmodal" style="display:none">
   <div class="frame box">
     <h2 id="bmtitle"></h2>
@@ -706,6 +708,9 @@ if ((navigator.language || "").toLowerCase().startsWith("zh")) document.getEleme
 <script>
 const ITEM_COLORS = {0:"#ffffff",1:"#ffffff",2:"#aeaeae",3:"#f072b8",4:"#ffff70",5:"#ffb356",6:"#ff721f",7:"#ff4c17",
   8:"#2ce095",9:"#a443e0",10:"#486eff",11:"#5aa9ff",12:"#9fccff",13:"#9a7751",14:"#9ac183",15:"#ca0000",16:"#007bca",17:"#a800a8"};
+/* MHRise equipment rarity tint colors (same palette as mhdatalab's Rise rarity colors). */
+const RARITY_COLORS = {1:"#FFFFFF",2:"#FFFF8B",3:"#FF9FBD",4:"#9FE581",5:"#35CCFF",6:"#6E8BFF",7:"#F05A48",8:"#A9F0FF",9:"#956EFF",10:"#FA9A3A"};
+const rarityColor = r => RARITY_COLORS[r] || "var(--gold)";
 const PARTS = ["head", "chest", "arms", "waist", "legs"];
 const PART_LABELS = ["Head", "Chest", "Arms", "Waist", "Legs"];
 const partLabel = i => tr(PART_LABELS[i] || "");
@@ -765,8 +770,6 @@ function slot(lv, up) {
   return mask("slot" + lv, up ? "var(--up)" : "#efe6d2", up ? tr("Lv{lv} slot (qurious)", { lv }) : tr("Lv{lv} slot", { lv }));
 }
 const signed = v => `<span class="val ${v > 0 ? "pos" : v < 0 ? "neg" : "zero"}">${v > 0 ? "+" + v : v}</span>`;
-const status = t => $("status").textContent = t;
-
 /* ---- filters --------------------------------------------------------------------------------- */
 /* skills = AND of OR groups: [[{id, level}, ...], ...]; level = minimum level on the piece after the augment. */
 const EMPTY_FILTERS = { skills: [], slots: [0, 0, 0], minDef: null, noSkillLoss: false, noNegRes: false };
@@ -895,7 +898,7 @@ function setFilters(patch) {
 }
 
 function addSkill(asOr) {
-  if (skillPick.value === null) { status(tr("Choose a skill first.")); return; }
+  if (skillPick.value === null) return;
   const w = { id: skillPick.value, level: levelPick.value || 1 };
   const groups = F().skills.map(g => g.filter(x => x.id !== w.id)).filter(g => g.length);
   if (asOr && groups.length) groups[groups.length - 1].push(w); else groups.push([w]);
@@ -992,7 +995,7 @@ async function boot() {
   }
   hunterPick = makePicker($("hunterpick"), { placeholder: tr("Select…"), onChange: loadHunter });
   setupLanguageMenu(r);
-  if (r.error) { status(r.error); return; }
+  if (r.error) return;
   Object.assign(S, { icons: r.icons, settings: r.settings, types: r.types, ui: r.ui });
   for (const key of ["filters", "rankFilters"]) {
     S.settings[key] = { ...EMPTY_FILTERS, ...(S.settings[key] || {}) };
@@ -1025,7 +1028,7 @@ async function boot() {
   S.exportKinds = await api().export_kinds();
   renderParts(); renderModes(); syncFilterUi();
   showMode();
-  if (r.hunters.length) await loadHunter(); else status(tr("No MH Rise save found on this PC. Skills are available without a save."));
+  if (r.hunters.length) await loadHunter();
 }
 
 async function loadSkills() {
@@ -1041,16 +1044,12 @@ async function loadWeapons() {
 
 async function loadHunter() {
   if (!hunterPick || !hunterPick.value) return;
-  status(tr("Reading save…"));
   await stopJob();
   const r = await api().load_hunter(hunterPick.value);
-  if (r.error) { status(r.error); return; }
+  if (r.error) return;
   S.armors = r.armors;
   S.all = null;
   renderRarities(); renderArmors();
-  const owned = S.armors.filter(a => a.count).length;
-  status(tr("{total} qurious-capable armor pieces in the game, {owned} crafted. Predictions follow the save as it is now: after augmenting, save in game and press Reload save.",
-    { total: S.armors.length, owned }));
   const info = await api().builder_info();
   if (!info.error) { S.bskills = info.skills; S.loadouts = info.loadouts; S.barmors = info.armors; S.bweapons = info.weapons; S.bweaponTypes = info.weaponTypes; }
   S.build = null; S.optCurrent = null; S.loadSum = null;
@@ -1080,7 +1079,7 @@ function renderParts() {
 function renderRarities() {
   const rars = [...new Set(S.armors.map(a => a.rarity))].sort((a, b) => b - a);
   if (L().rarity && !rars.includes(L().rarity)) saveList({ rarity: 0 });
-  $("rarities").innerHTML = $("rrarities").innerHTML = [0, ...rars].map(r => `<span class="chip ${L().rarity === r ? "on" : ""}" data-rarity="${r}">${r ? esc(tr("Rarity {rarity}", { rarity: r })) : esc(tr("All"))}</span>`).join("");
+  $("rarities").innerHTML = $("rrarities").innerHTML = [0, ...rars].map(r => `<span class="chip ${L().rarity === r ? "on" : ""}" data-rarity="${r}">${r ? `<span style="color:${rarityColor(r)}">R${r}</span>` : esc(tr("All"))}</span>`).join("");
 }
 
 function listedArmors() {
@@ -1094,23 +1093,20 @@ function listedArmors() {
 function renderArmors() {
   const list = listedArmors();
   $("listtitle").textContent = tr("Armor ({count})", { count: list.length });
-  let html = "", group = null;
+  let html = "";
   for (const a of list) {
-    if (a.rarity !== group) {
-      group = a.rarity;
-      const n = list.filter(x => x.rarity === group).length, costs = [...new Set(list.filter(x => x.rarity === group).map(x => x.cost))].sort((x, y) => x - y);
-      html += `<div class="group">${esc(tr("Rarity {rarity}", { rarity: group }))}<span>${esc(tr("{count} pieces · augment cost {costs}", { count: n, costs: costs.join(", ") }))}</span></div>`;
-    }
     html += `
     <div class="armor ${S.mode === "piece" && a.id === S.settings.armor ? "sel" : ""}" data-id="${a.id}">
-      ${mask(PARTS[a.part], "var(--gold)", partLabel(a.part))}
-      <div style="min-width:0">
-        <div class="nm">${esc(a.name)}</div>
-        <div class="askills">${a.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} <b>${s.level}</b></span>`).join("") || `<span class="muted">${esc(tr("no skills"))}</span>`}</div>
-      </div>
-      <div style="text-align:right">
-        <div class="sub" style="justify-content:flex-end">${a.slots.map(l => slot(l, false)).join("")}</div>
+      <div class="armorlead">
+        ${mask(PARTS[a.part], rarityColor(a.rarity), partLabel(a.part))}
         ${a.count ? `<div class="own" title="${esc(tr("Crafted"))}">✓ ×${a.count}</div>` : ""}
+      </div>
+      <div style="min-width:0">
+        <div class="armortop">
+          <div class="nm">${esc(a.name)}</div>
+          <div class="sub">${a.slots.map(l => slot(l, false)).join("")}</div>
+        </div>
+        <div class="askills">${a.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} <b>${s.level}</b></span>`).join("") || `<span class="muted">${esc(tr("no skills"))}</span>`}</div>
       </div>
     </div>`;
   }
@@ -1172,12 +1168,10 @@ async function selectArmor(id) {
   S.error = null;
   if (filtering()) return startFind();
   await stopJob();
-  status(tr("Simulating…"));
   const n = Math.max(1, Math.min(1000, parseInt($("rolls").value) || 200));
   const r = await api().predict(id, n);
-  if (r.error) { status(r.error); return; }
+  if (r.error) return;
   S.pred = r;
-  status(tr("Next {n} rolls per augment option.", { n }));
   showMode();
 }
 
@@ -1199,7 +1193,7 @@ async function startFind() {
   await stopJob();
   const r = await api().find_start(S.settings.armor, F(), 50);
   if (r.error) {
-    S.pred = null; S.error = r.error; status(r.error); showMode(); return;
+    S.pred = null; S.error = r.error; showMode(); return;
   }
   S.error = null;
   const types = {};
@@ -1207,7 +1201,6 @@ async function startFind() {
   r.streams.forEach(s => Object.assign(types[s.type], { ended: false, impossible: false }));
   S.pred = { types, search: true, sameCost: "…" };
   startPolling({ kind: "piece", since: 0, streams: r.streams });
-  status(tr("Searching… every augment option advances together, results appear as they are found (up to 50 each)."));
   showMode();
 }
 
@@ -1218,10 +1211,9 @@ async function startAll() {
   S.settings.allDepth = depth; api().save_settings({ allDepth: depth });
   await stopJob();
   const r = await api().scan_all_start(ids, F(), depth);
-  if (r.error) { S.all = { error: r.error, results: [] }; status(r.error); showMode(); return; }
+  if (r.error) { S.all = { error: r.error, results: [] }; showMode(); return; }
   S.all = { results: [], pieces: ids.length, streams: r.streams.length, depth: 0, total: 0, done: false, stale: false };
   startPolling({ kind: "all", since: 0, streams: r.streams });
-  status(tr("Searching {pieces} pieces × augment options on every CPU core; closest results first.", { pieces: ids.length }));
   showMode();
 }
 
@@ -1249,7 +1241,6 @@ async function poll() {
   if (r.done) {
     clearInterval(pollTimer); pollTimer = null;
     S.searching = false;
-    status(tr("Search {state}: {total} rolls simulated.", { state: r.cancelled ? tr("stopped") : tr("finished"), total: r.total.toLocaleString() }));
   }
   showSearchUi(); renderTabs(); renderHead();
   const empty = job.kind === "piece" ? !S.pred.types[S.settings.type].rolls.length
@@ -1297,17 +1288,17 @@ function renderHead() {
     if (a && a.stale) note += ` <b style="color:var(--gold)">${esc(tr("Filters or list changed: press Search again."))}</b>`;
     else if (a && a.done && !a.error) note += ` ${esc(tr("Every piece without a result was checked up to {depth} rolls.", { depth: a.depth.toLocaleString() }))}`;
     $("head").innerHTML = `<span class="big">${esc(tr("All listed armor"))}</span><span class="rar">${esc(tr("{count} pieces", { count: n }))}</span>
-      ${L().ownedOnly ? `<span class="rar">${esc(tr("crafted only"))}</span>` : ""}${L().rarity ? `<span class="rar">${esc(tr("Rarity {rarity}", { rarity: L().rarity }))}</span>` : ""}
+      ${L().ownedOnly ? `<span class="rar">${esc(tr("crafted only"))}</span>` : ""}${L().rarity ? `<span class="rar" style="color:${rarityColor(L().rarity)}">R${L().rarity}</span>` : ""}
       <div class="note">${note}</div>`;
     return;
   }
   const a = S.armors.find(x => x.id === S.settings.armor);
   if (!a) { $("head").innerHTML = `<span class="muted">${esc(tr("Select an armor piece."))}</span>`; return; }
   $("head").innerHTML = `
-    ${mask(PARTS[a.part], "var(--gold)", partLabel(a.part))}<span class="big">${esc(a.name)}</span>
+    ${mask(PARTS[a.part], rarityColor(a.rarity), partLabel(a.part))}<span class="big">${esc(a.name)}</span>
     <span>${a.slots.map(l => slot(l, false)).join("")}</span>
     <span>${a.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}<span>${esc(s.name)} Lv${s.level}</span></span>`).join("")}</span>
-    <span class="rar">R${a.rarity}</span><span class="cost">cost${a.cost}</span>
+    <span class="rar" style="color:${rarityColor(a.rarity)}">R${a.rarity}</span><span class="cost">cost${a.cost}</span>
     ${a.count ? `<span class="own">${esc(tr("✓ crafted ×{count}", { count: a.count }))}</span>` : `<span class="muted">${esc(tr("not crafted yet"))}</span>`}
     <div class="note">${tr("Predicts augment results for the selected armor piece. <b>Rolls</b> = n means the n-th augment on this piece; note that some augments may change the game's prediction table, so reload the save after augmenting.")}</div>`;
 }
@@ -1389,8 +1380,8 @@ function renderAllTable() {
       const arm = byId[e.armor] || { name: e.armor, part: 0, rarity: "?" };
       return `<tr class="match click" data-goto="${e.armor}:${e.type}" title="${esc(tr("Open this piece"))}">
         <td class="n">${e.n.toLocaleString()}</td>
-        <td class="arm">${mask(PARTS[arm.part], "var(--gold)", partLabel(arm.part))} <span class="nm">${esc(arm.name)}</span>
-          <span class="muted"> R${arm.rarity}</span>${arm.count ? ` <span class="own">✓</span>` : ""}
+        <td class="arm">${mask(PARTS[arm.part], rarityColor(arm.rarity), partLabel(arm.part))} <span class="nm">${esc(arm.name)}</span>
+          <span class="muted"> <span style="color:${rarityColor(arm.rarity)}">R${arm.rarity}</span></span>${arm.count ? ` <span class="own">✓</span>` : ""}
           <div class="opt">${esc(typeName(e.type))}</div>
           <div class="base" title="${esc(tr("Slots and skills the piece already has"))}"><span class="bslots">${(arm.slots || []).map(l => slot(l, false)).join("")}</span>${(arm.skills || []).map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} ${s.level}</span>`).join("")}</div></td>${rowCells(e.row, ws)}</tr>`;
     }).join("") + `</tbody></table>` +
@@ -1484,7 +1475,6 @@ function setupRanking() {
     if (r.error) { $("modalnote").textContent = r.error; return; }
     addPreset(r.preset);
     closeModal();
-    status(r.unknown.length ? tr("Preset imported; {count} line(s) not recognised: {lines}", { count: r.unknown.length, lines: r.unknown.slice(0, 3).join(" | ") }) : tr("Preset imported."));
   }, tr("Paste a preset exported by this app (or edited by hand: \"skill Attack Boost = 10\").")));
   $("presetname").addEventListener("input", () => editPreset(p => { p.name = $("presetname").value || tr("Unnamed preset"); }, false));
   $("presetname").addEventListener("change", renderPresetPicker);
@@ -1616,11 +1606,10 @@ async function startRank() {
   const ids = listedArmors().map(a => a.id), depth = parseInt($("rankdepth").value) || 200;
   await stopJob();
   const r = await api().rank_start(ids, currentPreset(), depth, filtering() ? F() : null, rankTypes());
-  if (r.error) { S.rank = { error: r.error, byKey: {} }; status(r.error); showMode(); return; }
+  if (r.error) { S.rank = { error: r.error, byKey: {} }; showMode(); return; }
   S.rank = { byKey: {}, pieces: ids.length, streams: r.streams.length, depth: r.depth, total: 0, done: false, stale: false,
     preset: currentPreset().name, weights: { ...currentPreset().weights }, filtered: filtering() };
   startPolling({ kind: "rank", since: 0, streams: r.streams });
-  status(tr("Ranking the next {depth} rolls of every augment option on {pieces} pieces…", { depth: r.depth, pieces: ids.length }));
   showMode();
 }
 
@@ -1695,8 +1684,8 @@ function renderRankTable() {
         <td class="n">${e.rank}</td><td class="sc">${fmt(e.score)}</td>
         <td class="gn"><span class="${e.gain > 0 ? "pos" : e.gain < 0 ? "neg" : "zero"}">${e.gain > 0 ? "+" : ""}${fmt(e.gain)}</span></td>
         <td class="n">${e.n.toLocaleString()}</td>
-        <td class="arm">${mask(PARTS[arm.part], "var(--gold)", partLabel(arm.part))} <span class="nm">${esc(arm.name)}</span>
-          <span class="muted"> R${arm.rarity}</span>${arm.count ? ` <span class="own">✓</span>` : ""}
+        <td class="arm">${mask(PARTS[arm.part], rarityColor(arm.rarity), partLabel(arm.part))} <span class="nm">${esc(arm.name)}</span>
+          <span class="muted"> <span style="color:${rarityColor(arm.rarity)}">R${arm.rarity}</span></span>${arm.count ? ` <span class="own">✓</span>` : ""}
           <div class="opt">${esc(typeName(e.type))}</div>
           <div class="base" title="${esc(tr("Slots and skills the piece already has"))}"><span class="bslots">${(arm.slots || []).map(l => slot(l, false)).join("")}</span>${(arm.skills || []).map(s => `<span class="sk">${skillIcon(s.color, s.name)}${esc(s.name)} ${s.level}</span>`).join("")}</div></td>
         <td>${img(e.row.def < 0 ? "defense_down" : "defense", tr("Defense"), e.row.def ? "" : "off")} ${signed(e.row.def)}</td>
@@ -1792,16 +1781,12 @@ async function runTal() {
   if (!m) return;
   const n = Math.max(1, Math.min(TAL_MAX_COUNT, parseInt($("talcount").value) || 1000));
   $("talcount").value = n;
-  const seq = ++talSeq, t0 = performance.now();
-  status(tr("Simulating {n} talismans…", { n: n.toLocaleString() }));
+  const seq = ++talSeq;
   if (S.tal) S.tal.busy = true;
   renderTalHead();
   const r = await api().talisman_predict(m.id, talTarget(m), n, talPreset(), TF(), talSort());
   if (seq !== talSeq) return;  // a newer request replaced this one
   S.tal = r.error ? { error: r.error } : r;
-  const secs = ((performance.now() - t0) / 1000).toFixed(1);
-  status(r.error || tr("{scanned} talismans of {method} simulated in {secs} s ({engine} engine), as the save is now.",
-    { scanned: r.scanned.toLocaleString(), method: m.name, secs, engine: r.engine }));
   renderTalHead(); renderTalTable();
 }
 
@@ -1913,11 +1898,8 @@ function syncInvUi() {
 }
 
 async function loadInventory() {
-  status(tr("Reading the box…"));
   const r = await api().inventory(invPreset());
   S.inv = r;
-  status(r.error || tr("{armor} armor pieces and {talismans} talismans in the box, as the save is now.",
-    { armor: r.armors.length, talismans: r.talismans.length }));
   renderInvHead(); renderInvTable();
 }
 
@@ -1953,8 +1935,8 @@ function renderInvTable() {
       + th("name", esc(tr("Armor")), tr("Sort by name"))
       + `<th>${esc(tr("Qurious defense"))}</th><th>${esc(tr("Slots"))}</th><th>${esc(tr("Qurious resistances"))}</th><th>${esc(tr("Skills"))}</th></tr></thead><tbody>`
       + rows.map(a => `<tr><td class="n">${a.rank}</td><td class="n">${a.partRank}</td><td class="sc">${a.score.toLocaleString()}</td>
-        <td class="arm">${mask(PARTS[a.part], "var(--gold)", partLabel(a.part))} <span class="nm">${esc(a.name)}</span>
-          <span class="muted"> R${a.rarity}</span>${a.augmented ? ` <span class="rar" title="${esc(tr("Qurious crafted"))}">${esc(tr("qurious"))}</span>` : ""}</td>
+        <td class="arm">${mask(PARTS[a.part], rarityColor(a.rarity), partLabel(a.part))} <span class="nm">${esc(a.name)}</span>
+          <span class="muted"> <span style="color:${rarityColor(a.rarity)}">R${a.rarity}</span></span>${a.augmented ? ` <span class="rar" title="${esc(tr("Qurious crafted"))}">${esc(tr("qurious"))}</span>` : ""}</td>
         <td>${a.augmented ? `${img(a.def < 0 ? "defense_down" : "defense", tr("Defense"), a.def ? "" : "off")} ${signed(a.def)}` : ""}</td>
         <td class="slots">${a.slots.map(s => slot(s.lv, s.up)).join("")}</td>
         <td>${a.augmented ? a.res.map((v, k) => `<span class="res">${img(ELEMENTS[k], elementLabel(k), v ? "" : "off")}${signed(v)}</span>`).join("") : ""}</td>
@@ -2036,7 +2018,7 @@ function weaponTree(rows) {
     if (!visible.has(w.id) || path.has(w.id)) return "";
     emitted.add(w.id); const next = new Set(path); next.add(w.id);
     const children = w.children.map(id => map.get(id)).filter(Boolean).filter(w => visible.has(w.id));
-    const button = `<button class="${WV().selected === w.id ? "on" : ""}" data-weapon="${w.id}" title="${esc(w.name)}">${mask("weapon" + w.type, "var(--gold)", S.weaponCatalog.types[w.type].name)} ${esc(w.name)}</button>`;
+    const button = `<button class="${WV().selected === w.id ? "on" : ""}" data-weapon="${w.id}" title="${esc(w.name)}">${mask("weapon" + w.type, rarityColor(w.rarity), S.weaponCatalog.types[w.type].name)} <span style="color:${rarityColor(w.rarity)}">${esc(w.name)}</span></button>`;
     return children.length ? `<details data-wbranch="${w.id}" ${WV().closed?.has(w.id) ? "" : "open"}><summary>${button}</summary>${children.map(w => node(w, next)).join("")}</details>` : `<div style="margin-left:12px">${button}</div>`;
   }
   let html = all.filter(w => !map.has(w.parent)).map(w => node(w)).join("");
@@ -2062,13 +2044,13 @@ function renderWeaponReference() {
   const th = (key, text) => `<th data-wsort="${key}">${text}${view.sort === key ? view.dir > 0 ? " ▲" : " ▼" : ""}</th>`;
   $("table").innerHTML = `<div class="weaponlayout"><aside class="weapontree" aria-label="${esc(tr("Weapon upgrade tree"))}">${weaponTree(rows)}</aside><div class="weaponmain">
     <div class="weaponlistwrap"><table class="weaponlist"><thead><tr>${th("sort", "#")}${th("name", esc(tr("Weapon")))}${th("rarity", esc(tr("Rare")))}${th("attack", esc(tr("Attack")))}${th("elementValue", esc(tr("Element/status")))}${th("affinity", esc(tr("Affinity")))}${th("defense", esc(tr("Def.")))}<th>${esc(tr("Slots"))}</th><th>${esc(tr("Rampage"))}</th><th>${esc(tr("Sharpness · {level}", { level: +$("weaponhandicraft").value ? tr("Handicraft Lv{n}", { n: $("weaponhandicraft").value }) : tr("Base") }))}</th><th>${esc(tr("Forge"))}</th><th>${esc(tr("Upgrade"))}</th></tr></thead><tbody>${rows.map(w =>
-    `<tr data-weapon="${w.id}" class="${view.selected === w.id ? "on" : ""}"><td>${w.sort}</td><td class="wname">${mask("weapon" + w.type, "var(--gold)", w.name)} ${esc(w.name)}</td><td>${w.rarity}</td><td>${w.attack ?? "—"}</td><td>${weaponElements(w)}</td><td>${w.affinity ?? "—"}%${w.chaosAffinity != null ? " / " + w.chaosAffinity + "%" : ""}</td><td>${w.defense || "—"}</td><td>${w.slots.filter(Boolean).map(lv => slot(lv, false)).join("") || "—"}</td><td>${(w.rampageSlots || []).map(lv => slot(lv, false)).join("") || "—"}</td><td>${sharpnessBar(weaponSharpness(w))}</td><td>${w.forge ? w.forge.price.toLocaleString() + " z" : "—"}</td><td>${w.upgrade ? w.upgrade.price.toLocaleString() + " z" : "—"}</td></tr>`).join("") || `<tr><td colspan="12">${esc(tr("No weapons match these filters."))}</td></tr>`}</tbody></table></div>
+    `<tr data-weapon="${w.id}" class="${view.selected === w.id ? "on" : ""}"><td>${w.sort}</td><td class="wname">${mask("weapon" + w.type, rarityColor(w.rarity), w.name)} <span style="color:${rarityColor(w.rarity)}">${esc(w.name)}</span></td><td><span style="color:${rarityColor(w.rarity)}">R${w.rarity}</span></td><td>${w.attack ?? "—"}</td><td>${weaponElements(w)}</td><td>${w.affinity ?? "—"}%${w.chaosAffinity != null ? " / " + w.chaosAffinity + "%" : ""}</td><td>${w.defense || "—"}</td><td>${w.slots.filter(Boolean).map(lv => slot(lv, false)).join("") || "—"}</td><td>${(w.rampageSlots || []).map(lv => slot(lv, false)).join("") || "—"}</td><td>${sharpnessBar(weaponSharpness(w))}</td><td>${w.forge ? w.forge.price.toLocaleString() + " z" : "—"}</td><td>${w.upgrade ? w.upgrade.price.toLocaleString() + " z" : "—"}</td></tr>`).join("") || `<tr><td colspan="12">${esc(tr("No weapons match these filters."))}</td></tr>`}</tbody></table></div>
     <div id="weapondetail" class="weapondetail">${view.selected && byId.has(view.selected) ? weaponDetail(byId.get(view.selected), byId) : `<span class="muted">${esc(tr("Select a weapon in the tree or table to see its materials and weapon-specific details."))}</span>`}</div></div></div>`;
 }
 function weaponDetail(w, byId) {
-  const link = id => byId.has(id) ? `<button class="btn" data-weapon="${id}">${esc(byId.get(id).name)}</button>` : "—";
+  const link = id => byId.has(id) ? `<button class="btn" data-weapon="${id}" style="color:${rarityColor(byId.get(id).rarity)}">${esc(byId.get(id).name)}</button>` : "—";
   const recipe = (label, r) => `<div><b>${label}</b>${r ? `<p>${r.price.toLocaleString()} z</p><ul>${r.materials.map(m => `<li>${esc(m.name)} ×${m.count}</li>`).join("")}${r.categoryPoints ? `<li>${esc(r.category)}: ${esc(tr("{points} points", { points: r.categoryPoints }))}</li>` : ""}</ul>` : `<p class="muted">${esc(tr("Not available"))}</p>`}</div>`;
-  return `<h3>${mask("weapon" + w.type, "var(--gold)", w.name)} ${esc(w.name)} · R${w.rarity}</h3><div class="weaponfacts"><span>${esc(tr("Attack"))} <b>${w.attack}</b></span><span>${esc(tr("Affinity"))} <b>${w.affinity}%${w.chaosAffinity != null ? " / " + w.chaosAffinity + "%" : ""}</b></span><span>${esc(tr("Defense"))} <b>+${w.defense}</b></span><span>${weaponElements(w)}</span><span>${esc(tr("Buy"))} <b>${w.buyPrice ? w.buyPrice.toLocaleString() + " z" : "—"}</b></span></div>
+  return `<h3 style="color:${rarityColor(w.rarity)}">${mask("weapon" + w.type, rarityColor(w.rarity), w.name)} ${esc(w.name)} · R${w.rarity}</h3><div class="weaponfacts"><span>${esc(tr("Attack"))} <b>${w.attack}</b></span><span>${esc(tr("Affinity"))} <b>${w.affinity}%${w.chaosAffinity != null ? " / " + w.chaosAffinity + "%" : ""}</b></span><span>${esc(tr("Defense"))} <b>+${w.defense}</b></span><span>${weaponElements(w)}</span><span>${esc(tr("Buy"))} <b>${w.buyPrice ? w.buyPrice.toLocaleString() + " z" : "—"}</b></span></div>
     ${w.description ? `<p>${esc(w.description)}</p>` : ""}${w.rampageSkills.length ? `<p>${esc(tr("Rampage skills: {skills}", { skills: w.rampageSkills.join(" · ") }))}</p>` : ""}
     ${w.sharpness ? `<p class="muted">${esc(tr("Slot-unlock sharpness bonus: {bonus}. Paid Sharpness Boost augments are separate.", { bonus: w.slotSharpnessBonus ? tr("+{bonus} {state}", { bonus: w.slotSharpnessBonus, state: $("weaponslotbonus").checked ? tr("(applied)") : tr("(disabled)") }) : tr("Not applicable") }))}</p>${sharpnessBar(weaponSharpness(w))}<p class="muted small">${esc(tr("The bar shows the selected Handicraft level. Each level adds up to 10 sharpness units; fixed maximum bars do not extend."))}</p>` : ""}
     <div class="weaponfacts">${w.special.map(([label,value]) => `<span>${esc(label)} <b>${esc(value)}</b></span>`).join("")}</div>
@@ -2181,8 +2163,8 @@ function setCard(st, opts = {}) {
   if (st.slots[0].length) rows.push(`<tr><td class="own">${img("weapon", tr("Weapon"))}</td><td class="pn muted">${esc(tr("Weapon"))}</td><td class="dslots">${st.slots[0].map(slotWithDeco).join("")}</td><td></td><td></td></tr>`);
   st.pieces.forEach((p, i) => {
     const changed = opts.changed && opts.changed.includes(i) ? " changed" : "";
-    rows.push(p ? `<tr class="${changed}"><td class="own">${mask(PARTS[i], "var(--gold)", partLabel(i))}</td>
-      <td class="pn"><span class="nm">${esc(p.name)}</span> <span class="muted">R${p.rarity}</span> ${pieceSource(p)}</td>
+    rows.push(p ? `<tr class="${changed}"><td class="own">${mask(PARTS[i], rarityColor(p.rarity), partLabel(i))}</td>
+      <td class="pn"><span class="nm">${esc(p.name)}</span> <span class="muted"><span style="color:${rarityColor(p.rarity)}">R${p.rarity}</span></span> ${pieceSource(p)}</td>
       <td class="dslots">${st.slots[i + 1].map(slotWithDeco).join("") || `<span class="muted">${esc(tr("no slots"))}</span>`}</td>
       <td class="skills">${skillList(p.skills)}</td><td class="skills qcell">${quriousCell(p)}</td></tr>`
       : `<tr class="${changed}"><td class="own">${mask(PARTS[i], "var(--dim)", partLabel(i))}</td><td class="pn muted">${esc(tr("nothing"))}</td><td></td><td></td><td></td></tr>`);
@@ -2217,7 +2199,7 @@ function wantEditor(prefix, getList, setList) {
     lp.setItems([...Array(s ? s.max : 1).keys()].map(i => ({ value: i + 1, text: "Lv" + (i + 1), html: `<span>Lv ${i + 1}</span>` })), s ? s.max : 1);
   };
   const add = () => {
-    if (sp.value === null) { status(tr("Choose a skill first.")); return; }
+    if (sp.value === null) return;
     const w = { id: sp.value, level: lp.value || 1 }, list = getList();
     setList(list.some(x => x.id === w.id) ? list.map(x => x.id === w.id ? w : x) : list.concat([w]));
   };
@@ -2231,7 +2213,6 @@ function wantEditor(prefix, getList, setList) {
     const w = getList().find(x => x.id === +c.dataset.editw);
     if (!w) return;
     sp.set(w.id); levels(); lp.set(w.level);
-    status(tr("Change the level and press Add to update this skill."));
   });
   return {
     sync() {
@@ -2256,7 +2237,7 @@ const BUILD_DEFAULTS = { skills: [], weapon: [0, 0, 0], ranks: ["master"], owned
 const BS = () => S.settings.build;
 async function shareSkills(skills, weapon, weaponId = null) {
   const r = await api().skills_export(skills, weapon, weaponId);
-  if (r.error) return status(r.error);
+  if (r.error) return;
   openModal(tr("Share skills"), r.text, tr("Copy"), async () => {
     await copyText($("modaltext")); $("modalnote").textContent = tr("Copied to the clipboard.");
   }, tr("Share this text. Import skills in the Set builder restores these skill requirements and weapon slots."));
@@ -2281,7 +2262,6 @@ function setupBuilder() {
     if (r.error) { $("modalnote").textContent = r.error; return; }
     const { name, bonuses, ...requirements } = r;
     saveBuild({ ...requirements, sharedName: name || "", sharedBonuses: bonuses || [] }); closeModal(); renderBuildTable();
-    status(tr("Imported {count} skills{name}. Press Search to find sets.", { count: r.skills.length, name: name ? tr(' from "{name}"', { name }) : "" }));
   }, tr("Paste shared skills, or one skill per line: Attack Boost Lv7. Import replaces your wanted skills and any included weapon slots.")));
   buildWeapon = [0, 1, 2].map(i => makePicker($("bw" + i), { onChange: v => { const w = [...BS().weapon]; w[i] = v; saveBuild({ weapon: w }); } }));
   buildWeaponType = makePicker($("bweapontype"), { search: true, onChange: weaponType => {
@@ -2311,11 +2291,11 @@ function setupBuilder() {
   buildExArmor = makePicker($("bexarmor"), { search: true, placeholder: tr("Armor piece…") });
   buildExSkill = makePicker($("bexskill"), { search: true, placeholder: tr("Skill…") });
   $("bexadd").addEventListener("click", () => {
-    if (buildExArmor.value === null) return status(tr("Choose an armor piece first."));
+    if (buildExArmor.value === null) return;
     if (!BS().excludeArmor.includes(buildExArmor.value)) saveBuild({ excludeArmor: BS().excludeArmor.concat([buildExArmor.value]) });
   });
   $("bavoid").addEventListener("click", () => {
-    if (buildExSkill.value === null) return status(tr("Choose a skill first."));
+    if (buildExSkill.value === null) return;
     if (!BS().avoidSkills.includes(buildExSkill.value)) saveBuild({ avoidSkills: BS().avoidSkills.concat([buildExSkill.value]) });
   });
   $("bexcluded").addEventListener("click", e => {
@@ -2342,8 +2322,8 @@ function syncBuildWeapon() {
   const weapons = (S.bweapons || []).filter(w => w.type === b.weaponType);
   buildWeaponName.setItems([{ value: null, text: tr("None"), html: `<span>${esc(tr("None"))}</span>` }]
     .concat(weapons.map(w => ({ value: w.id, text: w.name,
-      selectedHtml: `<span>${esc(w.name)}</span><span class="hint">R${w.rarity}</span>`,
-      html: `<span>${esc(w.name)}</span><span class="hint">R${w.rarity}</span>${w.slots.filter(Boolean).map(lv => slot(lv, false)).join("")}` }))), b.weaponId ?? null);
+      selectedHtml: `${mask("weapon" + w.type, rarityColor(w.rarity), w.name)}<span style="color:${rarityColor(w.rarity)}">${esc(w.name)}</span><span class="hint" style="color:${rarityColor(w.rarity)}">R${w.rarity}</span>`,
+      html: `${mask("weapon" + w.type, rarityColor(w.rarity), w.name)}<span style="color:${rarityColor(w.rarity)}">${esc(w.name)}</span><span class="hint" style="color:${rarityColor(w.rarity)}">R${w.rarity}</span>${w.slots.filter(Boolean).map(lv => slot(lv, false)).join("")}` }))), b.weaponId ?? null);
   const selected = weapons.find(w => w.id === b.weaponId);
   $("bmanualslots").style.display = selected ? "none" : "inline-flex";
   $("bweaponslots").style.display = selected ? "inline-flex" : "none";
@@ -2369,7 +2349,7 @@ function syncBuildUi() {
   $("bqrolls").value = b.quriousRolls; $("btrolls").value = b.talismanRolls;
   $("blimit").value = b.limit; $("bsecs").value = b.seconds;
   buildExArmor.setItems((S.barmors || []).map(a => ({ value: a.id, text: a.name,
-    html: `${mask(PARTS[a.part], "var(--gold)", PARTS[a.part])}<span>${esc(a.name)}</span><span class="hint">R${a.rarity}</span>` })), buildExArmor.value);
+    html: `${mask(PARTS[a.part], rarityColor(a.rarity), PARTS[a.part])}<span>${esc(a.name)}</span><span class="hint" style="color:${rarityColor(a.rarity)}">R${a.rarity}</span>` })), buildExArmor.value);
   buildExSkill.setItems((S.bskills || []).map(k => ({ value: k.id, text: k.name, html: `${skillIcon(k.color, k.name)}<span>${esc(k.name)}</span>` })), buildExSkill.value);
   $("bexcluded").innerHTML = b.excludeArmor.map(id => {
     const a = (S.barmors || []).find(x => x.id === id) || { name: "#" + id, part: 0 };
@@ -2405,7 +2385,7 @@ function watchProgress(el, stopBtn) {
 }
 async function runBuild() {
   const b = BS();
-  if (!b.skills.length) { status(tr("Add at least one skill.")); return; }
+  if (!b.skills.length) return;
   const seq = ++buildSeq;
   S.build = { running: true };
   $("bsearch").disabled = true; $("bprogress").textContent = tr("Searching…");
@@ -2452,7 +2432,7 @@ function renderBuildTable() {
     return;
   }
   const sel = Math.min(r.sel || 0, r.sets.length - 1);
-  const name = (p, i) => p ? `${mask(PARTS[i], "var(--gold)", partLabel(i))}<span class="${p.kind === "roll" ? "rolled" : ""}">${esc(p.name)}</span>` : `<span class="muted">—</span>`;
+  const name = (p, i) => p ? `${mask(PARTS[i], rarityColor(p.rarity), partLabel(i))}<span class="${p.kind === "roll" ? "rolled" : ""}">${esc(p.name)}</span>` : `<span class="muted">—</span>`;
   const list = `<table class="setlist"><thead><tr><th>#</th><th style="text-align:right">${esc(tr("Rolls"))}</th><th style="text-align:right">${esc(tr("Defense"))}</th><th style="text-align:right">${esc(tr("Score"))}</th><th>${esc(tr("Pieces (rolled in gold)"))}</th><th>${esc(tr("Talisman"))}</th></tr></thead><tbody>`
     + r.sets.map((s, i) => `<tr class="click ${i === sel ? "match" : ""}" data-bset="${i}"><td class="n">${i + 1}</td>
       <td class="n">${s.tier === "planned" ? `<span class="src plan" title="${esc(tr("With pieces of your saved sets"))}">${esc(tr("saved sets"))}</span>` : s.cost ? s.cost.toLocaleString() : esc(tr("none"))}</td><td class="n">${s.defense}</td><td class="sc">${s.score}</td>
@@ -2496,8 +2476,8 @@ function renderLoadList() {
   const rows = list.filter(l => !q || [l.name, l.weaponName, ...l.pieces].some(x => x && x.toLowerCase().includes(q)));
   $("loadlist").innerHTML = rows.map(l => `<div class="armor loadrow ${l.key === sel ? "sel" : ""}" data-lkey="${l.key}">
       <div class="nm">${esc(l.name)}</div>
-      ${l.weaponName ? `<div class="sub">${mask("weapon", "var(--gold)", tr("Weapon"))}<span>${esc(l.weaponName)}</span></div>` : ""}
-      <div class="lpieces">${l.pieces.map((n, i) => `<span class="lp ${n ? "" : "none"}">${mask(PARTS[i], n ? "var(--gold)" : "var(--dim)", partLabel(i))}${n ? esc(n) : "—"}</span>`).join("")}</div>
+      ${l.weaponName ? `<div class="sub">${mask("weapon", rarityColor(l.weaponRarity), tr("Weapon"))}<span style="color:${rarityColor(l.weaponRarity)}">${esc(l.weaponName)}</span></div>` : ""}
+      <div class="lpieces">${l.pieces.map((n, i) => `<span class="lp ${n ? "" : "none"}">${mask(PARTS[i], n ? rarityColor((l.pieceRarities || [])[i]) : "var(--dim)", partLabel(i))}${n ? esc(n) : "—"}</span>`).join("")}</div>
     </div>`).join("") || `<div class="empty">${esc(tr(list.length ? "No loadout matches." : "No loadouts in this save."))}</div>`;
 }
 async function loadOptimizer() {
@@ -2513,7 +2493,7 @@ async function loadOptimizer() {
 }
 function renderOptHead() {
   const c = S.optCurrent, cur = c && !c.error && c.current;
-  $("head").innerHTML = `<span class="big">${cur ? esc(cur.name) : esc(tr("My Loadouts"))}</span>${cur && cur.weaponName ? `<span class="muted">${esc(cur.weaponName)}</span>` : ""}
+  $("head").innerHTML = `<span class="big">${cur ? esc(cur.name) : esc(tr("My Loadouts"))}</span>${cur && cur.weaponName ? `<span class="muted" style="color:${rarityColor(cur.weaponRarity)}">${esc(cur.weaponName)}</span>` : ""}
     ${cur ? `<span class="spacer" style="flex:1"></span><button class="btn" id="lshareskills">${esc(tr("Share skills"))}</button><button class="btn gold" id="lagain" title="${esc(tr("Open the Set builder with all this loadout's skills and its weapon slots"))}">${esc(tr("Search again"))}</button>` : ""}
     <div class="note">${tr("Your loadouts from the save. Click Search again to re-search this loadout in the Set builder.")}</div>`;
 }
@@ -2543,11 +2523,10 @@ function setupExport() {
     S.settings.export = { ...XS(), fmt: c.dataset.xfmt };
     api().save_settings({ export: S.settings.export }); loadExport();
   });
-  $("xcopy").addEventListener("click", async () => { if ($("xtext")) { await copyText($("xtext")); status(tr("Copied to the clipboard.")); } });
+  $("xcopy").addEventListener("click", async () => { if ($("xtext")) await copyText($("xtext")); });
   $("xsave").addEventListener("click", async () => {
     if (!S.export || S.export.error) return;
-    const r = await api().save_text(S.export.fileName, S.export.text);
-    if (r.saved) status(tr("Saved {path}", { path: r.saved }));
+    await api().save_text(S.export.fileName, S.export.text);
   });
 }
 function syncExportUi() {
@@ -2592,7 +2571,6 @@ function saveCurrentSet(st) {
     const r = await api().save_set(st, name, { skills: b.skills, weapon: b.weapon,
       weaponId: b.weaponId ?? null, weaponType: b.weaponType ?? null });
     S.saved = r.sets; closeModal();
-    status(tr('Saved "{name}": open Saved sets & planner to plan its rolls.', { name: name || tr("set") }));
   }, tr("Name of the set. The planner looks for its rolls again from the save, so it stays valid after you roll."), "line");
 }
 function setupPlanner() {
@@ -2604,7 +2582,7 @@ function setupPlanner() {
     const ex = e.target.closest("[data-pexportskills]");
     if (ex) {
       const r = await api().saved_set_skills_export(+ex.dataset.pexportskills);
-      if (r.error) return status(r.error);
+      if (r.error) return;
       openModal(tr("Share saved set"), r.text, tr("Copy"), async () => {
         await copyText($("modaltext")); $("modalnote").textContent = tr("Copied to the clipboard.");
       }, tr("Copy this set's name, skills and weapon slots. The recipient can paste it into Import skills in the Set builder."));
@@ -2647,7 +2625,7 @@ function setupPlanner() {
         saveBuild({ skills: q.skills, weapon: selected ? [...selected.slots] : q.weapon || [0, 0, 0],
           weaponId: selected?.id || null, weaponType: selected?.type ?? null });
         setMode("builder");
-      } else status(tr("This set was saved without its skills."));
+      }
       return;
     }
     const v = e.target.closest("[data-pview]");
@@ -2696,7 +2674,7 @@ async function checkSets() {
 let planSeq = 0;
 async function runPlan() {
   const ids = (S.settings.planSel || []).filter(id => (S.saved || []).some(s => s.id === id));
-  if (!ids.length) { status(tr("Tick at least one saved set.")); return; }
+  if (!ids.length) return;
   const seq = ++planSeq;
   S.plan = { running: true }; $("pmake").disabled = true; $("pinfo").textContent = tr("Planning…");
   renderPlanTable();
@@ -2746,7 +2724,7 @@ function renderPlanTable() {
         .concat(t.talismans.map(x => esc(tr("talisman #{n}", { n: x.n })))).join("<br>") || `<span class="muted">${esc(tr("none"))}</span>`;
       return `<tr class="${sel.has(s.id) ? "match" : ""}"><td><span class="chip ${sel.has(s.id) ? "on" : ""}" data-psel="${s.id}" title="${esc(tr("Include in the plan"))}">${sel.has(s.id) ? "✓" : "&nbsp;"}</span></td>
         <td class="pn"><b>${esc(s.name)}</b></td><td class="muted">${esc(s.created)}</td><td class="n">${st.cost}</td><td>${checkCell(s)}</td>
-        <td class="pn">${st.pieces.map((p, i) => p ? `${mask(PARTS[i], "var(--gold)", partLabel(i))}<span class="${p.kind === "roll" ? "rolled" : ""}">${esc(p.name)}</span>` : "").join(" ")}</td>
+        <td class="pn">${st.pieces.map((p, i) => p ? `${mask(PARTS[i], rarityColor(p.rarity), partLabel(i))}<span class="${p.kind === "roll" ? "rolled" : ""}">${esc(p.name)}</span>` : "").join(" ")}</td>
         <td class="pn">${needs}</td>
         <td style="white-space:nowrap"><button class="btn" data-pview="${s.id}">${esc(tr(S.planView === s.id ? "Hide" : "View"))}</button>
           <button class="btn" data-pagain="${s.id}" title="${esc(tr("Open the Set builder with this set's skills and weapon slots"))}">${esc(tr("Search again"))}</button>
@@ -2806,7 +2784,7 @@ function renderPlan() {
       + craftRows(copies.map(c => ({ part: c.part, name: c.name, count: c.count, rarity: c.rarity, sets: c.sets,
           why: [c.keep ? tr("{count} to roll and keep{suffix}", { count: c.keep, suffix: c.keep > 1 ? tr(" (one per result)") : "" }) : "", c.burn ? tr("1 to spend augments on (its results are thrown away)") : ""].filter(Boolean).join("<br>") }))
         .concat(p.craft.map(c => ({ part: c.part, name: c.name, count: 1, rarity: null, sets: c.sets, why: tr("worn as it is (no roll)") }))))
-        .map(c => `<tr><td class="ptd">${partIcon(c.part)}</td><td class="pn"><b>${esc(c.name)}</b>${c.rarity ? ` <span class="muted small">${esc(tr("rarity {rarity}", { rarity: c.rarity }))}</span>` : ""}</td><td class="n"><b class="big2">${c.count}</b></td>
+        .map(c => `<tr><td class="ptd">${partIcon(c.part, c.rarity)}</td><td class="pn"><b>${esc(c.name)}</b>${c.rarity ? ` <span class="small" style="color:${rarityColor(c.rarity)}">${esc(tr("rarity {rarity}", { rarity: c.rarity }))}</span>` : ""}</td><td class="n"><b class="big2">${c.count}</b></td>
           <td class="pn">${c.why}</td><td class="pn muted small">${c.sets.map(esc).join(", ")}</td></tr>`).join("")
       + `</tbody></table></div>`;
   }
@@ -2820,7 +2798,7 @@ function renderPlan() {
         <div class="route">${routeStart()}`
         + q.steps.map((s, i) => (isBurn(s) ? routeArrow(s.augments - 1, i, "augment") + burnNode(q, s, i) + routeArrow(1, i, "augment", tr("the throwaway"))
                                             : routeArrow(s.augments, i, "augment"))
-          + routeNode(i, s.part, s.name, s.sets, s.at, stepState(q, s, i, "augments"),
+          + routeNode(i, s.part, s.name, s.rarity, s.sets, s.at, stepState(q, s, i, "augments"),
             s.burnName && s.augments > 1
               ? [tr("Augment <b>{armor}</b> <b class=\"x\">1×</b>: keep it", { armor: esc(s.name) })]
               : [tr("Augment <b>{armor}</b> <b class=\"x\">×{count}</b>{keep}", { armor: esc(s.name), count: s.augments, keep: s.augments > 1 ? tr(": keep only the last") : tr(": keep it") })],
@@ -2892,7 +2870,7 @@ function craftTh(key, label, style = "") {
   const s = S.craftSort || { key: "part", dir: 1 };
   return `<th class="sort ${s.key === key ? "on" : ""}" data-csort="${key}" style="cursor:pointer;${style}" title="${esc(tr("Sort by this column (again: reverse)"))}">${label}${s.key === key ? (s.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
 }
-const partIcon = part => part != null ? mask(PARTS[part], "var(--gold)", partLabel(part), "picon") : "";
+const partIcon = (part, rarity) => part != null ? mask(PARTS[part], rarityColor(rarity), partLabel(part), "picon") : "";
 function routeStart() {
   return `<div class="rnode start"><span class="rat">${esc(tr("Start"))}</span><small class="muted">${esc(tr("the save when planned"))}</small></div>`;
 }
@@ -2928,14 +2906,14 @@ function burnNode(q, s, i) {
     if (s.done || s.doneHere >= k) st = "done";
     else if (q.steps.findIndex(x => !x.done) === i) st = "next";
   }
-  const icon = part => part != null ? mask(PARTS[part], "#8fb3d9", partLabel(part), "bpart") : "";
+  const icon = (part, rarity) => part != null ? mask(PARTS[part], rarityColor(rarity), partLabel(part), "bpart") : "";
   const key = `${q.seed}:${s.at}`;
-  const pc = x => `<span class="bpc pick" data-bkey="${key}" data-bid="${x.id}" title="${esc(tr("Use this one"))}">${icon(x.part)}${esc(x.name)}</span>`;
+  const pc = (x, rarity) => `<span class="bpc pick" data-bkey="${key}" data-bid="${x.id}" title="${esc(tr("Use this one"))}">${icon(x.part, rarity)}${esc(x.name)}</span>`;
   const n = (s.burnChoices || []).reduce((a, r) => a + r.pieces.length, 0);
   const also = (s.burnChoices || []).map(r => [r, r.pieces.filter(x => !x.picked)]).filter(([, xs]) => xs.length)
-    .map(([r, xs]) => `<div class="balso"><span class="brar">${esc(tr("rarity {rarity}", { rarity: r.rarity }))}</span>${xs.slice(0, 2).map(pc).join("")}${xs.length > 2
+    .map(([r, xs]) => `<div class="balso"><span class="brar" style="color:${rarityColor(r.rarity)}">${esc(tr("rarity {rarity}", { rarity: r.rarity }))}</span>${xs.slice(0, 2).map(x => pc(x, r.rarity)).join("")}${xs.length > 2
       ? `<button class="bmore" data-bkey="${key}">${esc(tr("+{count} more", { count: xs.length - 2 }))}</button>` : ""}</div>`).join("");
-  return `<div class="rnode burn ${st}"><div class="rhead"><span class="rnum">${st === "done" ? "✓" : "↻"}</span>${s.burnPart != null ? mask(PARTS[s.burnPart], "#8fb3d9", partLabel(s.burnPart)) : ""}<span class="rname">${esc(s.burnName)}</span>${s.burnSpare ? `<span class="bspare" title="${esc(tr("You have a copy without qurious"))}">${esc(tr("in box"))}</span>` : ""}</div>
+  return `<div class="rnode burn ${st}"><div class="rhead"><span class="rnum">${st === "done" ? "✓" : "↻"}</span>${s.burnPart != null ? mask(PARTS[s.burnPart], rarityColor(s.burnRarity), partLabel(s.burnPart)) : ""}<span class="rname">${esc(s.burnName)}</span>${s.burnSpare ? `<span class="bspare" title="${esc(tr("You have a copy without qurious"))}">${esc(tr("in box"))}</span>` : ""}</div>
     <div class="btag">${esc(tr("{type} · cost {cost} · only for rolls", { type: TYPE_SHORT(S.types.find(t => t.id === s.type).name), cost: s.cost }))}</div>
     ${st === "next" ? `<div class="small"><b style="color:var(--gold)">${esc(tr("next"))}</b>${s.doneHere ? " · " + esc(tr("{done} of {total} done", { done: s.doneHere, total: k })) : ""}</div>` : ""}
     <div class="rat">${k}× <small>${esc(tr("throw the results away"))}</small></div>
@@ -2955,8 +2933,8 @@ function openBurnPicker(key) {
   const k = s.augments - 1;
   $("bmtitle").textContent = tr("Throwaway piece · {type} cost {cost} · step {step}", { type: TYPE_SHORT(S.types.find(t => t.id === s.type).name), cost: s.cost, step: q.steps.indexOf(s) + 1 });
   $("bmnote").textContent = tr("{count}× on any of these ends where the plan needs it. What augment #{n} gives on each one:", { count: k, n: k });
-  $("bmlist").innerHTML = s.burnChoices.map(r => `<div class="bgrp">${esc(tr("rarity {rarity}", { rarity: r.rarity }))}</div>` + r.pieces.map(x =>
-    `<button class="brow ${x.picked ? "on" : ""}" data-bkey="${key}" data-bid="${x.id}">${x.part != null ? mask(PARTS[x.part], "#8fb3d9", partLabel(x.part), "bpart") : "<span></span>"}
+  $("bmlist").innerHTML = s.burnChoices.map(r => `<div class="bgrp" style="color:${rarityColor(r.rarity)}">${esc(tr("rarity {rarity}", { rarity: r.rarity }))}</div>` + r.pieces.map(x =>
+    `<button class="brow ${x.picked ? "on" : ""}" data-bkey="${key}" data-bid="${x.id}">${x.part != null ? mask(PARTS[x.part], rarityColor(r.rarity), partLabel(x.part), "bpart") : "<span></span>"}
       <span class="bn">${esc(x.name)}${x.plan ? `<small>${esc(tr("plan's pick"))}</small>` : ""}${x.spare ? `<span class="bspare" title="${esc(tr("You have a copy without qurious"))}">${esc(tr("in box"))}</span>` : ""}</span>
       <span class="rres">${resultCell(x.result)}</span></button>`).join("")).join("");
   $("bmreset").dataset.bkey = key;
@@ -2987,8 +2965,8 @@ document.addEventListener("click", e => {
 $("bmclose").addEventListener("click", () => { $("bmodal").style.display = "none"; });
 $("bmodal").addEventListener("click", e => { if (e.target.id === "bmodal") $("bmodal").style.display = "none"; });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("bmodal").style.display = "none"; });
-function routeNode(i, part, name, sets, at, state, todo, result, foot) {
-  return `<div class="rnode ${state ? state.cls : ""}"><div class="rhead"><span class="rnum">${state && state.cls === "done" ? "✓" : i + 1}</span>${part != null ? mask(PARTS[part], "var(--gold)", partLabel(part)) : ""}<span class="rname">${esc(name)}</span></div>
+function routeNode(i, part, name, rarity, sets, at, state, todo, result, foot) {
+  return `<div class="rnode ${state ? state.cls : ""}"><div class="rhead"><span class="rnum">${state && state.cls === "done" ? "✓" : i + 1}</span>${part != null ? mask(PARTS[part], rarityColor(rarity), partLabel(part)) : ""}<span class="rname">${esc(name)}</span></div>
     ${state ? `<div class="small">${state.text}</div>` : ""}
     <div class="rat">#${at.toLocaleString()} <small>${esc(tr("from the plan's start"))}</small></div>
     <div class="rlbl">${esc(tr("Do"))}</div><ol class="rdo">${todo.map(x => `<li>${x}</li>`).join("")}</ol>
