@@ -214,7 +214,6 @@ td.skills .sk { white-space: nowrap; margin: 1px 12px 1px 0; }
 .flabel { color: var(--gold2); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
 .btn.gold { background: linear-gradient(180deg, #8a6a2c, #5d461b); border-color: var(--gold); color: #fff3d6; font-weight: 600; }
 .wantlist { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.predbar .wantlist { justify-content: flex-end; }
 
 /* custom dropdown */
 .picker { position: relative; display: inline-block; }
@@ -467,8 +466,8 @@ input.rollsin { width: 84px; }
     <label for="talcount" class="flabel">Talismans</label>
     <input id="talcount" type="number" min="1" max="100000000" step="1000" style="width:120px" title="Up to 100,000,000 (a few seconds per 20 million)">
   </div>
-  <span class="spacer"></span>
   <span id="wanted" class="wantlist"></span>
+  <span class="spacer"></span>
   <span id="progress" class="muted"></span>
   <button class="btn gold" id="searchall" style="display:none">Search</button>
   <button class="btn" id="stop" style="display:none">Stop</button>
