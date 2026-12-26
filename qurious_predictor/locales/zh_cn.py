@@ -867,6 +867,7 @@ MESSAGES = {
     "{type} · cost {cost} · {zenny} · rarity {rarity}": "{type} · 费用 {cost} · {zenny} · 稀有度 {rarity}",
     "· Qurious Melding. Cyclus has one sequence per grade (C, B, A, S) of the skill you pick: picking a grade C skill moves only grade C. Save in game before each line, so a wrong pick can be undone by reloading.": "· 怪异炼金术。圆环对所选技能的每个等级（C、B、A、S）各有一条序列：选择 C 级技能只会推进 C 级序列。请在每一行之前于游戏内保存，选错时可通过重新读取撤销。",
     "· always on the new copies from step 1. One route per sequence: follow it left to right; sequences do not move each other, so any can go first. After each piece: save in game and press Reload save: the plan ticks off what you rolled.": "· 始终作用于第 1 步起的新副本。每条序列一条路线：从左到右依次执行；各序列互不影响，因此任意一条都可先做。每件装备完成后：在游戏内保存并按重读存档：规划会自动勾选已炼出的结果。",
+    "Cannot be higher than the slot before it": "不能高于前一个槽位",
     "· in your box with the wanted result: not looked for again": "· 道具箱中已有需求结果：不再重复寻找",
     "· {count} pieces: every roll goes on a new copy, the pieces you have and use are never touched": "· {count} 件装备：每次炼金都作用于新副本，你现有并使用的装备不会被改动",
     "⇄ Change piece · {count}": "⇄ 更换装备 · {count}",

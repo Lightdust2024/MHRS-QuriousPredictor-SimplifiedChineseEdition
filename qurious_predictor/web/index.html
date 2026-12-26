@@ -238,6 +238,10 @@ td.skills .sk { white-space: nowrap; margin: 1px 12px 1px 0; }
 .picker-item .hint { margin-left: auto; color: var(--muted); font-size: 12px; padding-left: 10px; }
 .picker-empty { padding: 8px 10px; color: var(--muted); }
 .slotpick { width: 96px; }
+.slotfilter .picker-btn { width: auto; height: 32px; padding: 0 4px; gap: 0; background: none; border-color: transparent; }
+.slotfilter .picker-btn:hover, .slotfilter.open .picker-btn { background: #2a2216; border-color: var(--line); }
+.slotfilter .picker-btn::after { display: none; }
+.picker-item.disabled .tint { opacity: .35; }
 
 /* toggles */
 .toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--text); cursor: pointer; user-select: none; }
@@ -544,9 +548,9 @@ input.rollsin { width: 84px; }
         <div class="picker" id="tals2" style="width:250px"></div>
         <div class="picker" id="tals2lv" style="width:78px"></div>
         <span class="flabel">Slots at least</span>
-        <div class="picker slotpick" id="talslot0"></div>
-        <div class="picker slotpick" id="talslot1"></div>
-        <div class="picker slotpick" id="talslot2"></div>
+        <div class="picker slotfilter" id="talslot0"></div>
+        <div class="picker slotfilter" id="talslot1"></div>
+        <div class="picker slotfilter" id="talslot2"></div>
         <button class="btn" id="talclear" style="display:none">Clear filters</button>
       </div>
     </div>
@@ -669,9 +673,9 @@ input.rollsin { width: 84px; }
       </div>
       <div class="frow">
         <span class="flabel">Slots at least</span>
-        <div class="picker slotpick" id="slot0"></div>
-        <div class="picker slotpick" id="slot1"></div>
-        <div class="picker slotpick" id="slot2"></div>
+        <div class="picker slotfilter" id="slot0"></div>
+        <div class="picker slotfilter" id="slot1"></div>
+        <div class="picker slotfilter" id="slot2"></div>
         <span class="flabel">Defense ≥</span>
         <input id="mindef" type="number" step="1" placeholder="any" style="width:76px">
         <label class="toggle"><input type="checkbox" id="noloss"><span></span>No skill loss</label>
@@ -837,15 +841,31 @@ function makePicker(el, opts) {
 
 const skillItem = s => ({ value: s.id, text: s.name, title: s.qurious ? "" : tr("Qurious never adds this skill: only pieces that already have it can match"),
   html: `${skillIcon(s.color, s.name)}<span>${esc(s.name)}</span>${s.qurious ? "" : `<span class="hint">${esc(tr("armor only"))}</span>`}` });
-const slotItems = () => [{ value: 0, text: tr("any"), html: `<span class="muted">${esc(tr("any"))}</span>` }]
-  .concat([1, 2, 3, 4].map(l => ({ value: l, text: "Lv" + l, html: `${slot(l, false)}<span>Lv${l}</span>` })));
+/* "Slots at least": levels are sorted high to low; an unset filter previews the piece's own slots. */
+const armorSlotDefaults = () => {
+  const a = (S.armors || []).find(x => String(x.id) === String(S.settings.armor));
+  return a ? [...a.slots].sort((x, y) => y - x) : [0, 0, 0];
+};
+const slotFilterShown = () => { const f = F().slots || [0, 0, 0]; return f.some(x => x) ? [...f].sort((x, y) => y - x) : armorSlotDefaults(); };
+const slotFilterItems = (i, shown) => {
+  const max = i === 0 ? 4 : shown[i - 1];
+  return [{ value: 0, text: tr("any"), html: `<span class="muted">${esc(tr("any"))}</span>`, selectedHtml: slot(0, false) }]
+    .concat([1, 2, 3, 4].map(l => ({ value: l, text: "Lv" + l, html: `${slot(l, false)}<span>Lv${l}</span>`, selectedHtml: slot(l, false),
+      disabled: l > max, title: l > max ? tr("Cannot be higher than the slot before it") : "" })));
+};
+const slotFilterPick = (cur, i, v) => {
+  const s = [...cur];
+  s[i] = v;
+  for (let j = i + 1; j < 3; j++) s[j] = Math.min(s[j], v);
+  return s;
+};
 let skillPick, levelPick, slotPicks;
 
 function setupFilters() {
   skillPick = makePicker($("skillpick"), { search: true, placeholder: tr("Choose a skill…"), onChange: updateLevels });
   levelPick = makePicker($("levelpick"), {});
   slotPicks = [0, 1, 2].map(i => makePicker($("slot" + i), {
-    onChange: v => { const s = [...F().slots]; s[i] = v; setFilters({ slots: s }); }
+    onChange: v => setFilters({ slots: slotFilterPick(slotFilterShown(), i, v) })
   }));
   $("addskill").addEventListener("click", () => addSkill(false));
   $("orskill").addEventListener("click", () => addSkill(true));
@@ -878,8 +898,8 @@ function updateLevels() {
 }
 
 function syncFilterUi() {
-  const f = F();
-  slotPicks.forEach((p, i) => p.setItems(slotItems(), f.slots[i] || 0));
+  const f = F(), shown = slotFilterShown();
+  slotPicks.forEach((p, i) => p.setItems(slotFilterItems(i, shown), shown[i] || 0));
   $("mindef").value = f.minDef === null ? "" : f.minDef;
   $("noloss").checked = !!f.noSkillLoss;
   $("noneg").checked = !!f.noNegRes;
@@ -1730,7 +1750,7 @@ async function setupTalismans() {
     setTalFilter({ [k]: { id: v, level: 1 } }); syncTalUi(); } }));
   talLevelPicks = ["s1", "s2"].map(k => makePicker($("tal" + k + "lv"), { onChange: v => setTalFilter({ [k]: { ...TF()[k], level: v } }) }));
   talSlotPicks = [0, 1, 2].map(i => makePicker($("talslot" + i), {
-    onChange: v => { const s = [...TF().slots]; s[i] = v; setTalFilter({ slots: s }); } }));
+    onChange: v => { setTalFilter({ slots: slotFilterPick(TF().slots, i, v) }); syncTalUi(); } }));
   $("talcount").value = S.settings.talCount || 1000;
   $("talcount").addEventListener("change", runTal);
   $("talclear").addEventListener("click", () => { setTalFilter(JSON.parse(JSON.stringify(TAL_DEFAULT_FILTER))); syncTalUi(); });
@@ -1764,7 +1784,8 @@ function syncTalUi() {
     talLevelPicks[i].setItems([...Array(sk ? sk.max : 1).keys()].map(j => ({ value: j + 1, text: "Lv" + (j + 1), html: `<span>≥ Lv ${j + 1}</span>` })), f[k].level || 1);
     $("tal" + k + "lv").style.display = sk ? "" : "none";
   });
-  talSlotPicks.forEach((p, i) => p.setItems(slotItems(), f.slots[i] || 0));
+  const shown = f.slots || [0, 0, 0];
+  talSlotPicks.forEach((p, i) => p.setItems(slotFilterItems(i, shown), shown[i] || 0));
   $("talclear").style.display = talFiltering() ? "" : "none";
 }
 
