@@ -167,7 +167,8 @@ tr.click { cursor: pointer; }
   vertical-align: middle; margin: 3px; }
 
 /* right side */
-.head { padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; border-bottom: 1px solid var(--line); }
+.head { padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: flex-end; border-bottom: 1px solid var(--line); }
+.head .headgroup { display: inline-flex; align-items: flex-end; gap: 9px; }
 .head .big { font-size: 18px; font-weight: 700; color: var(--gold); }
 .head .note { width: 100%; color: var(--muted); font-size: 12px; }
 .tabs { display: flex; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--line2); }
@@ -1295,10 +1296,10 @@ function renderHead() {
   const a = S.armors.find(x => x.id === S.settings.armor);
   if (!a) { $("head").innerHTML = `<span class="muted">${esc(tr("Select an armor piece."))}</span>`; return; }
   $("head").innerHTML = `
-    ${mask(PARTS[a.part], rarityColor(a.rarity), partLabel(a.part))}<span class="big">${esc(a.name)}</span>
+    <span class="headgroup">${mask(PARTS[a.part], rarityColor(a.rarity), partLabel(a.part))}<span class="big">${esc(a.name)}</span></span>
     <span>${a.slots.map(l => slot(l, false)).join("")}</span>
     <span>${a.skills.map(s => `<span class="sk">${skillIcon(s.color, s.name)}<span>${esc(s.name)} Lv${s.level}</span></span>`).join("")}</span>
-    <span class="rar" style="color:${rarityColor(a.rarity)}">R${a.rarity}</span><span class="cost">cost${a.cost}</span>
+    <span class="headgroup"><span class="rar" style="color:${rarityColor(a.rarity)}">R${a.rarity}</span><span class="cost">cost${a.cost}</span></span>
     ${a.count ? `<span class="own">${esc(tr("✓ crafted ×{count}", { count: a.count }))}</span>` : `<span class="muted">${esc(tr("not crafted yet"))}</span>`}
     <div class="note">${tr("Predicts augment results for the selected armor piece. <b>Rolls</b> = n means the n-th augment on this piece; note that some augments may change the game's prediction table, so reload the save after augmenting.")}</div>`;
 }
