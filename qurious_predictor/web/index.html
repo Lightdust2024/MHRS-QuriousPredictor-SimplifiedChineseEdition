@@ -241,6 +241,7 @@ td.skills .sk { white-space: nowrap; margin: 1px 12px 1px 0; }
 .slotfilter .picker-btn { width: auto; height: 32px; padding: 0 4px; gap: 0; background: none; border-color: transparent; }
 .slotfilter .picker-btn:hover, .slotfilter.open .picker-btn { background: #2a2216; border-color: var(--line); }
 .slotfilter .picker-btn::after { display: none; }
+.slotfilter-group { display: inline-flex; align-items: center; gap: 2px; }
 .picker-item.disabled .tint { opacity: .35; }
 
 /* toggles */
@@ -548,9 +549,11 @@ input.rollsin { width: 84px; }
         <div class="picker" id="tals2" style="width:250px"></div>
         <div class="picker" id="tals2lv" style="width:78px"></div>
         <span class="flabel">Slots at least</span>
-        <div class="picker slotfilter" id="talslot0"></div>
-        <div class="picker slotfilter" id="talslot1"></div>
-        <div class="picker slotfilter" id="talslot2"></div>
+        <span class="slotfilter-group">
+          <div class="picker slotfilter" id="talslot0"></div>
+          <div class="picker slotfilter" id="talslot1"></div>
+          <div class="picker slotfilter" id="talslot2"></div>
+        </span>
         <button class="btn" id="talclear" style="display:none">Clear filters</button>
       </div>
     </div>
@@ -673,9 +676,11 @@ input.rollsin { width: 84px; }
       </div>
       <div class="frow">
         <span class="flabel">Slots at least</span>
-        <div class="picker slotfilter" id="slot0"></div>
-        <div class="picker slotfilter" id="slot1"></div>
-        <div class="picker slotfilter" id="slot2"></div>
+        <span class="slotfilter-group">
+          <div class="picker slotfilter" id="slot0"></div>
+          <div class="picker slotfilter" id="slot1"></div>
+          <div class="picker slotfilter" id="slot2"></div>
+        </span>
         <span class="flabel">Defense ≥</span>
         <input id="mindef" type="number" step="1" placeholder="any" style="width:76px">
         <label class="toggle"><input type="checkbox" id="noloss"><span></span>No skill loss</label>
