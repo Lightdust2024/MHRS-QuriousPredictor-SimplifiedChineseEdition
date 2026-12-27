@@ -121,7 +121,7 @@ main { flex: 1; display: grid; grid-template-columns: 440px minmax(0, 1fr); gap:
 .predbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 7px 10px 8px;
   background: #17130e; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
   margin-top: -1px; }
-.predbar .predfield { display: inline-flex; align-items: center; gap: 8px; }
+.predfield { display: inline-flex; align-items: center; gap: 8px; }
 .predactions { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px;
   margin-left: auto; }
 .small { font-size: 12px; }
@@ -540,6 +540,10 @@ input[type=number]:disabled::-webkit-inner-spin-button { opacity: .3; cursor: de
     </div>
     <div class="filterbar" id="talbar" style="display:none">
       <div class="frow">
+        <div class="predfield" id="predtal">
+          <label for="talcount" class="flabel">Talismans</label>
+          <input id="talcount" type="number" min="1" max="100000000" step="1000" style="width:120px" title="Up to 100,000,000 (a few seconds per 20 million)">
+        </div>
         <span class="flabel">Method</span>
         <div class="picker" id="talmethod" style="width:310px"></div>
         <span class="flabel" id="taltargetlabel">Pick</span>
@@ -704,10 +708,6 @@ input[type=number]:disabled::-webkit-inner-spin-button { opacity: .3; cursor: de
       <div class="predfield" id="predrank">
         <label for="rankdepth" class="flabel">Rolls per option</label>
         <input id="rankdepth" type="number" min="1" max="100000" step="50" style="width:92px">
-      </div>
-      <div class="predfield" id="predtal">
-        <label for="talcount" class="flabel">Talismans</label>
-        <input id="talcount" type="number" min="1" max="100000000" step="1000" style="width:120px" title="Up to 100,000,000 (a few seconds per 20 million)">
       </div>
       <span id="wanted" class="wantlist"></span>
       <span class="predactions">
@@ -1200,11 +1200,10 @@ function renderModes() {
     $(bar).style.display = S.mode === mode ? "" : "none";
   document.querySelector("main").style.gridTemplateColumns = full ? "minmax(0, 1fr)" : "";
   const pred = groupOf(S.mode).id === "pred";
-  $("predbar").style.display = pred ? "" : "none";
+  $("predbar").style.display = pred && S.mode !== "talisman" ? "" : "none";
   $("predpiece").style.display = S.mode === "piece" ? "" : "none";
   $("predall").style.display = S.mode === "all" ? "" : "none";
   $("predrank").style.display = S.mode === "rank" ? "" : "none";
-  $("predtal").style.display = S.mode === "talisman" ? "" : "none";
 }
 
 async function setMode(mode) {
