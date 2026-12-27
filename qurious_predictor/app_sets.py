@@ -474,6 +474,7 @@ class SetsMixin:
                 winfo = self.data["weapons"].get(str(w.weapon_id)) if w else None
                 out.append({"key": key, "name": L.name, "weaponName": self._name(winfo["names"]) if winfo else "",
                             "weaponRarity": winfo["rare"] if winfo else 0,
+                            "weaponType": winfo["type"] if winfo else -1,
                             "pieces": [self._armor_name(str(it.armor_id)) if it else None for it in armor],
                             "pieceRarities": [self.data["all_armors"].get(str(it.armor_id), {}).get("rare", -1) + 1 if it else 0
                                               for it in armor],
@@ -492,6 +493,7 @@ class SetsMixin:
             winfo = self.data["weapons"].get(str(w.weapon_id)) if w else None
             current["weaponName"] = self._name(winfo["names"]) if winfo else ""
             current["weaponRarity"] = winfo["rare"] if winfo else 0
+            current["weaponType"] = winfo["type"] if winfo else -1
             return {"current": current, "weapon": weapon}
 
     def _current_row(self, L, armor, tal, weapon, preset) -> dict:

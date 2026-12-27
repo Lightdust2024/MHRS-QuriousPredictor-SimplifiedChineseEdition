@@ -2241,7 +2241,9 @@ const skillList = list => list.map(s => `<span class="sk">${skillIcon(s.color, s
 
 function setCard(st, opts = {}) {
   const rows = [];
-  if (st.slots[0].length) rows.push(`<tr><td class="own">${img("weapon", tr("Weapon"))}</td><td class="pn muted">${esc(tr("Weapon"))}</td><td class="dslots">${st.slots[0].map(slotWithDeco).join("")}</td><td></td><td></td></tr>`);
+  if (st.slots[0].length) rows.push(st.weaponName
+    ? `<tr><td class="own">${mask(st.weaponType >= 0 ? "weapon" + st.weaponType : "weapon", rarityColor(st.weaponRarity), tr("Weapon"))}</td><td class="pn"><span class="nm" style="color:${rarityColor(st.weaponRarity)}">${esc(st.weaponName)}</span> <span class="muted"><span style="color:${rarityColor(st.weaponRarity)}">R${st.weaponRarity}</span></span></td><td class="dslots">${st.slots[0].map(slotWithDeco).join("")}</td><td></td><td></td></tr>`
+    : `<tr><td class="own">${img("weapon", tr("Weapon"))}</td><td class="pn muted">${esc(tr("Weapon"))}</td><td class="dslots">${st.slots[0].map(slotWithDeco).join("")}</td><td></td><td></td></tr>`);
   st.pieces.forEach((p, i) => {
     const changed = opts.changed && opts.changed.includes(i) ? " changed" : "";
     rows.push(p ? `<tr class="${changed}"><td class="own">${mask(PARTS[i], rarityColor(p.rarity), partLabel(i))}</td>
@@ -2557,7 +2559,7 @@ function renderLoadList() {
   const rows = list.filter(l => !q || [l.name, l.weaponName, ...l.pieces].some(x => x && x.toLowerCase().includes(q)));
   $("loadlist").innerHTML = rows.map(l => `<div class="armor loadrow ${l.key === sel ? "sel" : ""}" data-lkey="${l.key}">
       <div class="nm">${esc(l.name)}</div>
-      ${l.weaponName ? `<div class="sub">${mask("weapon", rarityColor(l.weaponRarity), tr("Weapon"))}<span style="color:${rarityColor(l.weaponRarity)}">${esc(l.weaponName)}</span></div>` : ""}
+      ${l.weaponName ? `<div class="sub">${mask(l.weaponType >= 0 ? "weapon" + l.weaponType : "weapon", rarityColor(l.weaponRarity), tr("Weapon"))}<span style="color:${rarityColor(l.weaponRarity)}">${esc(l.weaponName)}</span><span class="rar" style="color:${rarityColor(l.weaponRarity)}">R${l.weaponRarity}</span></div>` : ""}
       <div class="lpieces">${l.pieces.map((n, i) => `<span class="lp ${n ? "" : "none"}">${mask(PARTS[i], n ? rarityColor((l.pieceRarities || [])[i]) : "var(--dim)", partLabel(i))}${n ? esc(n) : "—"}</span>`).join("")}</div>
     </div>`).join("") || `<div class="empty">${esc(tr(list.length ? "No loadout matches." : "No loadouts in this save."))}</div>`;
 }
@@ -2574,7 +2576,7 @@ async function loadOptimizer() {
 }
 function renderOptHead() {
   const c = S.optCurrent, cur = c && !c.error && c.current;
-  $("head").innerHTML = `<span class="big">${cur ? esc(cur.name) : esc(tr("My Loadouts"))}</span>${cur && cur.weaponName ? `<span class="muted" style="color:${rarityColor(cur.weaponRarity)}">${esc(cur.weaponName)}</span>` : ""}
+  $("head").innerHTML = `<span class="big">${cur ? esc(cur.name) : esc(tr("My Loadouts"))}</span>${cur && cur.weaponName ? `<span class="headgroup">${mask(cur.weaponType >= 0 ? "weapon" + cur.weaponType : "weapon", rarityColor(cur.weaponRarity), tr("Weapon"))}<span style="color:${rarityColor(cur.weaponRarity)}">${esc(cur.weaponName)}</span><span class="rar" style="color:${rarityColor(cur.weaponRarity)}">R${cur.weaponRarity}</span></span>` : ""}
     ${cur ? `<span class="spacer" style="flex:1"></span><button class="btn" id="lshareskills">${esc(tr("Share skills"))}</button><button class="btn gold" id="lagain" title="${esc(tr("Open the Set builder with all this loadout's skills and its weapon slots"))}">${esc(tr("Search again"))}</button>` : ""}
     <div class="note">${tr("Your loadouts from the save. Click Search again to re-search this loadout in the Set builder.")}</div>`;
 }
