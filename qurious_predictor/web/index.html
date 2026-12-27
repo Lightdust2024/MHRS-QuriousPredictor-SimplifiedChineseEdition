@@ -532,10 +532,6 @@ input[type=number]:disabled::-webkit-inner-spin-button { opacity: .3; cursor: de
       <div class="frow">
         <span class="flabel">Rank by</span>
         <div class="picker" id="rankby" style="width:250px"></div>
-        <span class="spacer"></span>
-        <span id="rprogress" class="muted"></span>
-        <button class="btn gold" id="rankrun">Rank</button>
-        <button class="btn" id="rankstop" style="display:none">Stop</button>
       </div>
     </div>
     <div class="filterbar" id="talbar" style="display:none">
@@ -712,8 +708,11 @@ input[type=number]:disabled::-webkit-inner-spin-button { opacity: .3; cursor: de
       <span id="wanted" class="wantlist"></span>
       <span class="predactions">
         <span id="progress" class="muted"></span>
+        <span id="rprogress" class="muted"></span>
         <button class="btn gold" id="searchall" style="display:none">Search</button>
+        <button class="btn gold" id="rankrun" style="display:none">Rank</button>
         <button class="btn" id="stop" style="display:none">Stop</button>
+        <button class="btn" id="rankstop" style="display:none">Stop</button>
         <button class="btn" id="clear" style="display:none">Clear filters</button>
       </span>
     </div>
@@ -1204,6 +1203,7 @@ function renderModes() {
   $("predpiece").style.display = S.mode === "piece" ? "" : "none";
   $("predall").style.display = S.mode === "all" ? "" : "none";
   $("predrank").style.display = S.mode === "rank" ? "" : "none";
+  $("rankrun").style.display = S.mode === "rank" ? "" : "none";
 }
 
 async function setMode(mode) {
