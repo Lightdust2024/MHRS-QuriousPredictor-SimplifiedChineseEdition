@@ -216,7 +216,8 @@ class SetsMixin:
             if k < len(slots[owner]):
                 d = self._builder().decos.get(did, {})
                 slots[owner][k]["deco"] = {"id": did, "name": self._deco_name(did), "level": d.get("level", 0),
-                                           "skill": d.get("skill"), "extra": bool(extra)}
+                                           "skill": d.get("skill"), "extra": bool(extra),
+                                           "color": self._skill(d["skill"])["color"] if d.get("skill") is not None else 0}
         skills = [dict(self._skill(s), level=l, wanted=wanted.get(s, 0)) for s, l in f.skills]
         skills.sort(key=lambda s: (-(s["wanted"] > 0), -s["level"], s["name"]))
         n_qur = sum(1 for p in pieces if p and p["kind"] == "roll")
