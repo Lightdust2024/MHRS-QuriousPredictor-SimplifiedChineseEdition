@@ -12,7 +12,7 @@ Offline loadout and Qurious Crafting predictor for *Monster Hunter Rise: Sunbrea
 
 This repository is the Simplified Chinese edition of [Gustavo-Ragazzi/mhrise-qurious-predictor](https://github.com/Gustavo-Ragazzi/mhrise-qurious-predictor), based on upstream v0.27.7 (commit `4cd4ce5`).
 
-This edition adds **i18n (internationalization) support**: interface text and program messages use the English source text as their key and are loaded through one translation layer. Language catalogs are one module per language under `qurious_predictor/locales/` (Simplified Chinese in `zh_cn.py`) and are discovered at startup. The interface language follows the Windows display language by default, regional variants normalize to their base language, missing translations fall back to English, and the interface language and game data language are set separately. This edition translates the interface, documentation and skill value supplements, and ships a complete Simplified Chinese catalog. The prediction, melding and set-search algorithms are unchanged from upstream.
+This edition adds **i18n (internationalization) support**: interface text and program messages use the English source text as their key and are loaded through one translation layer. Language catalogs are one module per language under `qurious_predictor/locales/` (Simplified Chinese in `zh_cn.py`) and are discovered at startup. The interface language follows the Windows display language by default, regional variants normalize to their base language, missing translations fall back to English, and the interface language and game data language are set separately. There are 2 **interface languages**: Simplified Chinese and English. The 14 **data languages** come from the game text languages in your installation: English, 日本語, 简体中文, 繁體中文, 한국어, Deutsch, Français, Italiano, Español, Español (Latinoamérica), Português (Brasil), Русский, Polski, العربية. This edition translates the interface, documentation and skill value supplements, and ships a complete Simplified Chinese catalog. The prediction, melding and set-search algorithms are unchanged from upstream.
 
 ## Features
 
@@ -54,9 +54,7 @@ Results can be sorted by talisman number, rank, score or perfection, with the to
 
 Scores every armor piece in your item box (low, high and master rank, with its qurious augments applied: defense, resistances, slots and skills) and every talisman with a ranking preset. Armor gets an overall rank and a part rank; talismans get a rank and a perfection percentage against the best talisman any method can make with the same skills, with the best method named. Filter by armor/talisman view, part, name or skill, or show **Qurious only** armor.
 
-| Inventory: by part | Inventory: all armor |
-| --- | --- |
-| ![Inventory: by part](docs/screenshots/inventory.jpg) | ![Inventory: all armor](docs/screenshots/armor-box.jpg) |
+![Inventory](docs/screenshots/armor-box.jpg)
 
 #### My Loadouts
 
@@ -116,7 +114,7 @@ A save-independent reference for all 14 weapon types: browse upgrade trees, sear
 
 ### Interface and data language
 
-The interface is available in Simplified Chinese and English. It follows the Windows display language at startup (Simplified Chinese on Chinese systems, English elsewhere). The language menu in the top bar switches the **interface language** (follow the system or pick a language) and the **data language** (the in-game names for armor, skills, talismans and more) separately. Interface text and program messages come from an extensible translation catalog, and missing keys fall back to English.
+The interface is available in two languages, Simplified Chinese and English. It follows the Windows display language at startup (Simplified Chinese on Chinese systems, English elsewhere, with regional variants normalized to the same language). The language menu in the top bar switches the **interface language** (follow the system or pick a language) and the **data language** (the in-game names for armor, skills, talismans and more) separately. Interface text and program messages come from an extensible translation catalog, and missing keys fall back to English. The 14 data languages are the game's text languages from your installation: English, 日本語, 简体中文, 繁體中文, 한국어, Deutsch, Français, Italiano, Español, Español (Latinoamérica), Português (Brasil), Русский, Polski, العربية.
 
 ## How it works
 
