@@ -1,5 +1,7 @@
 # MH Rise 怪异炼化预测器（简体中文版）
 
+**简体中文** | [English](README.en.md)
+
 面向《Monster Hunter Rise: Sunbreak》（PC / Steam）的离线配装与炼化预测工具。它读取角色存档中保存的随机数生成器状态，复现游戏自身的怪异炼化与护石鉴定算法，推演出接下来的结果，并将其纳入配装搜索。游戏无需运行，不需要 mod，存档只读不写。
 
 [原始项目](https://github.com/Gustavo-Ragazzi/mhrise-qurious-predictor) · [MIT 许可](LICENSE) · 基于上游 v0.27.7
@@ -8,7 +10,9 @@
 
 ## 关于本汉化版
 
-本仓库是 [Gustavo-Ragazzi/mhrise-qurious-predictor](https://github.com/Gustavo-Ragazzi/mhrise-qurious-predictor) 的简体中文汉化版，基于上游 v0.27.7（提交 `4cd4ce5`）。汉化版为界面和程序提示增加了可扩展的多语言框架、系统语言自动检测与界面/数据语言切换，翻译了界面、文档与技能数值补充说明，并附带完整的简体中文语言目录；预测、炼金、配装搜索等核心算法未作改动。
+本仓库是 [Gustavo-Ragazzi/mhrise-qurious-predictor](https://github.com/Gustavo-Ragazzi/mhrise-qurious-predictor) 的简体中文汉化版，基于上游 v0.27.7（提交 `4cd4ce5`）。
+
+汉化版完成了 **i18n（国际化）适配**：界面文案与程序提示以英文原文为键，经统一的翻译函数加载；语言目录按语言分模块存放在 `qurious_predictor/locales/`（简体中文见 `zh_cn.py`），启动时自动发现。界面语言按 Windows 显示语言自动选择，区域变体会归一到同一语言，缺失的翻译回退英文；界面语言与游戏数据语言分开设置。本版翻译了界面、文档与技能数值补充说明，并附带完整的简体中文语言目录；预测、炼金、配装搜索等核心算法未作改动。
 
 ## 功能
 
@@ -62,14 +66,14 @@
 
 #### 导出
 
-将护石与怪异炼化防具导出为 wiki-db 导入行（与 MHRiseExporter 写出的 `Exported护石.txt` 和 `ExportedQuriousArmors.txt` 相同），或将护石、全部防具和装饰品导出为 CSV 或 JSON。
+将护石与怪异炼化防具导出为 wiki-db 导入行（与 MHRiseExporter 写出的 `ExportedTalismans.txt` 和 `ExportedQuriousArmors.txt` 相同），或将护石、全部防具和装饰品导出为 CSV 或 JSON。
 
 ### 配装器
 
 类似 mhrise.wiki-db.com 的技能模拟器，同时把未来的怪异炼化与护石计入搜索。输入目标技能及等级，指定武器（14 种武器类型及其具体武器，使用武器的装饰品插槽；也可手动设置插槽）与防具等级，搜索满足全部技能的配装，优先给出所需炼化次数最少的组合。可用的装备来源包括：
 
-- **我的装备**：装备箱中的防具（含已有怪异炼化）与护石；
-- **游戏内装备**：尚未制作、可直接制作的防具；
+- **我的装备 / 我的护石**：装备箱中的防具（含已有怪异炼化）与护石；
+- **游戏装备**：尚未制作、可直接制作的防具；
 - **已保存套装的装备**：已保存配装的路线图中计划获得的防具与护石（标记为 planned），按完成后的形态计入；
 - **未来的怪异炼化**：每件可炼化防具在各选项下接下来的 N 次炼化，在全新复制品上取用；
 - **未来的护石**：怪异炼金术·霸气与怪异炼金术·圆环接下来的 N 颗，技能可任选其可选到的；
