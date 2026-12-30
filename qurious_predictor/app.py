@@ -55,6 +55,7 @@ class Api(SetsMixin):
         self.hunters = []
         self.box = ([], [])
         self.save_file = None
+        self._save_stamp = None
         self.owned_decos = {}
         self.loadout_list = []
         self.box_weapons = []
@@ -163,17 +164,25 @@ class Api(SetsMixin):
             if not match:
                 return {"error": self._tr("Hunter not found.")}
             acc, h = match[0]
+            stamp = None
             try:
-                save = core.load_slot(acc.save_dir, acc.steamid64, h.slot)
+                slot_file = Path(acc.save_dir) / f"data{h.slot:03}Slot.bin"
+                st = slot_file.stat()
+                stamp = (str(slot_file), st.st_mtime_ns, st.st_size)
+                # The save file is re-read only after the game writes it; the parsed save is kept meanwhile.
+                save = self.save_file if stamp is not None and stamp == self._save_stamp and self.save_file is not None \
+                    else core.load_slot(acc.save_dir, acc.steamid64, h.slot)
                 self.hunter_sex = savedata.hunter_sex(save)
                 self.data = savedata.armor_for_hunter(self._game_data, self.hunter_sex)
                 self.generators = savedata.manual_generators(save)
-                owned = savedata.owned_armor(save)
-                self.box = savedata.box_items(save, self.data)
-                self.owned_decos = savedata.owned_decorations(save)
-                self.loadout_list = savedata.loadouts(save)
-                self.box_weapons = savedata.box_weapons(save)
+                items = savedata.inventory(save)  # one walk of the equipment box for all five readers below
+                owned = savedata.owned_armor(save, items)
+                self.box = savedata.box_items(save, self.data, items)
+                self.owned_decos = savedata.owned_decorations(save, items)
+                self.loadout_list = savedata.loadouts(save, items)
+                self.box_weapons = savedata.box_weapons(save, items)
                 self.save_file = save
+                self._save_stamp = stamp
             except Exception as e:
                 return {"error": self._tr("Cannot read the save: {error}", error=e)}
             self.save_settings({"hunter": key})

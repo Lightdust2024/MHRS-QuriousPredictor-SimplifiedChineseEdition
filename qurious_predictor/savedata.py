@@ -65,9 +65,9 @@ class OwnedArmor:
     augmented: int  # how many of them already have qurious crafting
 
 
-def owned_armor(save: SaveFile) -> list[OwnedArmor]:
+def owned_armor(save: SaveFile, items=None) -> list[OwnedArmor]:
     count, aug = Counter(), Counter()
-    for v in inventory(save):
+    for v in (inventory(save) if items is None else items):
         if not isinstance(v, Class) or v["_IdType"].s != ID_TYPE_ARMOR:
             continue
         aid = v["_IdVal"].u
@@ -113,11 +113,11 @@ class Loadout:
     decos: dict                      # box index -> decoration ids as slotted in this loadout
 
 
-def box_items(save: SaveFile, data: dict) -> tuple[list[ArmorItem], list[TalismanItem]]:
+def box_items(save: SaveFile, data: dict, items=None) -> tuple[list[ArmorItem], list[TalismanItem]]:
     """Every armor piece and talisman in the equipment box, with the qurious augments of each piece."""
     base = {(b["table"], b["id"]): b for b in data["base"]}
     armors, talismans = [], []
-    for pos, v in enumerate(inventory(save)):
+    for pos, v in enumerate(inventory(save) if items is None else items):
         if not isinstance(v, Class):
             continue
         kind = v["_IdType"].s
@@ -160,12 +160,12 @@ def box_items(save: SaveFile, data: dict) -> tuple[list[ArmorItem], list[Talisma
     return armors, talismans
 
 
-def box_weapons(save: SaveFile) -> list[WeaponItem]:
+def box_weapons(save: SaveFile, items=None) -> list[WeaponItem]:
     return [WeaponItem(v["_IdVal"].u, pos, [x.u for x in v["_DecoIdList"]])
-            for pos, v in enumerate(inventory(save)) if isinstance(v, Class) and v["_IdType"].s == ID_TYPE_WEAPON]
+            for pos, v in enumerate(inventory(save) if items is None else items) if isinstance(v, Class) and v["_IdType"].s == ID_TYPE_WEAPON]
 
 
-def owned_decorations(save: SaveFile) -> Counter:
+def owned_decorations(save: SaveFile, items=None) -> Counter:
     """Decoration id -> how many the hunter has: in the decoration box plus slotted in equipment."""
     out = Counter()
     for dm in save.walk_classes("snow.data.DataManager.SaveData1"):
@@ -173,7 +173,7 @@ def owned_decorations(save: SaveFile) -> Counter:
             if d["_Id"].u and d["_Num"].u:
                 out[d["_Id"].u] += d["_Num"].u
         break
-    for v in inventory(save):
+    for v in (inventory(save) if items is None else items):
         if isinstance(v, Class) and v["_IdType"].s in (ID_TYPE_WEAPON, ID_TYPE_ARMOR, ID_TYPE_TALISMAN):
             for x in v["_DecoIdList"]:
                 if x.u:
@@ -181,9 +181,9 @@ def owned_decorations(save: SaveFile) -> Counter:
     return out
 
 
-def loadouts(save: SaveFile) -> list[Loadout]:
+def loadouts(save: SaveFile, items=None) -> list[Loadout]:
     """The equipment the hunter wears now, then every saved equipment loadout (My Set)."""
-    box = inventory(save)
+    box = inventory(save) if items is None else items
 
     def idx(v):
         return v if 0 <= v < len(box) else None
