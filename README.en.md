@@ -6,13 +6,19 @@ Offline loadout and Qurious Crafting predictor for *Monster Hunter Rise: Sunbrea
 
 [Upstream project](https://github.com/Gustavo-Ragazzi/mhrise-qurious-predictor) · [MIT License](LICENSE) · Based on upstream v0.27.7
 
-![Target armor augments](docs/screenshots/augment-selected-piece.jpg)
+![Target armor augments](docs/screenshots/en/augment-selected-piece.jpg)
 
 ## About this edition
 
-This repository is the Simplified Chinese edition of [Gustavo-Ragazzi/mhrise-qurious-predictor](https://github.com/Gustavo-Ragazzi/mhrise-qurious-predictor), based on upstream v0.27.7 (commit `4cd4ce5`).
+This project is a localized and modified edition of [Gustavo-Ragazzi/mhrise-qurious-predictor](https://github.com/Gustavo-Ragazzi/mhrise-qurious-predictor), based on upstream v0.27.7.
 
-This edition adds **i18n (internationalization) support**: interface text and program messages use the English source text as their key and are loaded through one translation layer. Language catalogs are one module per language under `qurious_predictor/locales/` (Simplified Chinese in `zh_cn.py`) and are discovered at startup. The interface language follows the Windows display language by default, regional variants normalize to their base language, missing translations fall back to English, and the interface language and game data language are set separately. There are 2 **interface languages**: Simplified Chinese and English. The 14 **data languages** come from the game text languages in your installation: English, 日本語, 简体中文, 繁體中文, 한국어, Deutsch, Français, Italiano, Español, Español (Latinoamérica), Português (Brasil), Русский, Polski, العربية. This edition translates the interface, documentation and skill value supplements, and ships a complete Simplified Chinese catalog. The prediction, melding and set-search algorithms are unchanged from upstream.
+This edition adds **i18n (internationalization) support**: interface text and program messages use the English source text as their key and are loaded through one translation layer. Language catalogs are one module per language under `qurious_predictor/locales/` (Simplified Chinese in `zh_cn.py`) and are discovered at startup. The interface language follows the Windows display language by default, regional variants normalize to their base language, missing translations fall back to English, and the interface language and game data language are set separately.
+
+There are 2 **interface languages**: Simplified Chinese and English. The 14 **data languages** come from the game text languages in your installation: English, 日本語, 简体中文, 繁體中文, 한국어, Deutsch, Français, Italiano, Español, Español (Latinoamérica), Português (Brasil), Русский, Polski, العربية.
+
+This edition translates the interface, documentation and skill value supplements, and makes small layout adjustments; the prediction, melding and set-search algorithms are unchanged from upstream.
+
+If you would like to localize the project into another language, pull requests are welcome. You may also modify this project, as long as you comply with the MIT License.
 
 ## Features
 
@@ -28,13 +34,13 @@ For any qurious-capable armor piece (master rank, crafted or not) and each of th
 
 This mode targets conditions instead: it scans every armor piece and all four augment options at once and lists the closest results, fewest rolls first, so you can compare which piece and option can reach a wanted skill most easily. Here a wanted skill must be added by the augment itself. A piece with no match reports how far it was searched.
 
-![Target condition augments](docs/screenshots/augment-search-all.jpg)
+![Target condition augments](docs/screenshots/en/augment-search-all.jpg)
 
 #### Augment result ranking
 
 Ranks the augments of every armor piece and option with weighted skill presets: each option simulates its next N rolls and the best result takes part in the ranking. Built-in presets target endgame builds of all 14 weapon types: All skills (Blademaster + Gunner), Blademaster, Gunner, Blademaster, no element and Gunner, no element. Skill weights follow how hard a skill is to obtain; slots are scored by level and upgrade. Presets can be created, cloned, renamed, deleted, imported and exported. The ranking can be filtered by part, rarity, option, minimum score and skill conditions, and sorted by Score (the best piece after the augment) or Gain (what the augment adds or removes).
 
-![Augment result ranking](docs/screenshots/augment-ranking.jpg)
+![Augment result ranking](docs/screenshots/en/augment-ranking.jpg)
 
 #### Talismans
 
@@ -46,7 +52,7 @@ Predicts the next talismans of all 10 melding methods (Melding—Reflecting Pool
 
 Results can be sorted by talisman number, rank, score or perfection, with the top 1,000 rows shown for each sort. Every method has its own sequence in the save, and only that method advances it.
 
-![Talismans](docs/screenshots/talisman-prediction.jpg)
+![Talismans](docs/screenshots/en/talisman-prediction.jpg)
 
 ### My equipment
 
@@ -54,13 +60,13 @@ Results can be sorted by talisman number, rank, score or perfection, with the to
 
 Scores every armor piece in your item box (low, high and master rank, with its qurious augments applied: defense, resistances, slots and skills) and every talisman with a ranking preset. Armor gets an overall rank and a part rank; talismans get a rank and a perfection percentage against the best talisman any method can make with the same skills, with the best method named. Filter by armor/talisman view, part, name or skill, or show **Qurious only** armor.
 
-![Inventory](docs/screenshots/armor-box.jpg)
+![Inventory](docs/screenshots/en/armor-box.jpg)
 
 #### My Loadouts
 
 Lists the loadouts in your save (what you wear now and every My Set), showing the weapon, armor pieces, decorations, talisman, skills and score, and marking each piece's Qurious Crafting changes. You can send a loadout's skills and weapon slots to the Set builder to search again, or share its skills.
 
-![My Loadouts](docs/screenshots/loadouts.jpg)
+![My Loadouts](docs/screenshots/en/loadouts.jpg)
 
 #### Export
 
@@ -81,9 +87,9 @@ N has no limit (the search runs in Rust; very large values take longer). Search 
 
 Rolls are counted per sequence: pieces with the same cost and option share a sequence, and augments #3 and #7 of a sequence cost 7 rolls in total, not 10. How far an augment moves the sequence depends on what it rolls and sometimes on the piece, so two pieces of one sequence combine only when the second piece's augment still comes after the first piece's. The app checks this against the save.
 
-![Set builder](docs/screenshots/set-builder.jpg)
+![Set builder](docs/screenshots/en/set-builder.jpg)
 
-![Set builder with the next 10000 qurious augments and 10000 talismans](docs/screenshots/set-builder-future.jpg)
+![Set builder with the next 10000 qurious augments and 10000 talismans](docs/screenshots/en/set-builder-future.jpg)
 
 #### Saved sets & planner
 
@@ -106,15 +112,11 @@ Skill requirements can be shared as text: **Export skills** / **Share skills** o
 
 Lists all 147 equipment skills with their descriptions and per-level effects, searchable by name or effect. Text follows the selected data language with English as the fallback, and comes from your installed game (including Sunbreak updates). For skills whose in-game text omits numbers, **Values** callouts add researched bonuses, durations and weapon/scroll differences, with a source link on each supplemented card (available in English, Portuguese and Simplified Chinese); **Missing / partial values** filters the entries whose numbers still need verification. Available decorations are shown on each skill card with the game's jewel icons; hover shows the jewel name, required slot level and skill points. This tab does not need a save.
 
-![Skills](docs/screenshots/skills.jpg)
+![Skills](docs/screenshots/en/skills.jpg)
 
 ### Weapons
 
 A save-independent reference for all 14 weapon types: browse upgrade trees, search by name, filter by element/status and rarity, or show only fully upgraded entries. The sortable table shows attack, affinity (including chaotic weapons), defense, element, decoration and Rampage slots, sharpness, and forge/upgrade prices. Details include recipes and materials, descriptions, Rampage skills, melodies, phials, shelling, kinsect level, bow charge levels and coatings, or bowgun ammunition and handling, as applicable. Sharpness is shown at the selected Handicraft level (Base to Lv5, on the game's 400-unit scale); **Max slot sharpness bonus** is on by default and applies the automatic sharpness increase from the weapon's Anomaly Slot expansion bonuses, while attack and element remain base values. Weapon data and icons come from your installed game (including Sunbreak), with layouts following mhrice.
-
-### Interface and data language
-
-The interface is available in two languages, Simplified Chinese and English. It follows the Windows display language at startup (Simplified Chinese on Chinese systems, English elsewhere, with regional variants normalized to the same language). The language menu in the top bar switches the **interface language** (follow the system or pick a language) and the **data language** (the in-game names for armor, skills, talismans and more) separately. Interface text and program messages come from an extensible translation catalog, and missing keys fall back to English. The 14 data languages are the game's text languages from your installation: English, 日本語, 简体中文, 繁體中文, 한국어, Deutsch, Français, Italiano, Español, Español (Latinoamérica), Português (Brasil), Русский, Polski, العربية.
 
 ## How it works
 

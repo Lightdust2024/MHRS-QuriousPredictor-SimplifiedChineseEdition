@@ -6,13 +6,19 @@
 
 [原始项目](https://github.com/Gustavo-Ragazzi/mhrise-qurious-predictor) · [MIT 许可](LICENSE) · 基于上游 v0.27.7
 
-![目标装备炼化](docs/screenshots/augment-selected-piece.jpg)
+![目标装备炼化](docs/screenshots/zh/augment-selected-piece.jpg)
 
 ## 关于本汉化版
 
-本仓库是 [Gustavo-Ragazzi/mhrise-qurious-predictor](https://github.com/Gustavo-Ragazzi/mhrise-qurious-predictor) 的简体中文汉化版，基于上游 v0.27.7（提交 `4cd4ce5`）。
+本项目是 [Gustavo-Ragazzi/mhrise-qurious-predictor](https://github.com/Gustavo-Ragazzi/mhrise-qurious-predictor) 的汉化修改版，基于上游 v0.27.7。
 
-汉化版完成了 **i18n（国际化）适配**：界面文案与程序提示以英文原文为键，经统一的翻译函数加载；语言目录按语言分模块存放在 `qurious_predictor/locales/`（简体中文见 `zh_cn.py`），启动时自动发现。界面语言按 Windows 显示语言自动选择，区域变体会归一到同一语言，缺失的翻译回退英文；界面语言与游戏数据语言分开设置。目前**界面语言**有 2 种：简体中文与 English；**数据语言**取自本机安装的游戏文本，共 14 种：English、日本語、简体中文、繁體中文、한국어、Deutsch、Français、Italiano、Español、Español (Latinoamérica)、Português (Brasil)、Русский、Polski、العربية。本版翻译了界面、文档与技能数值补充说明，并附带完整的简体中文语言目录；预测、炼金、配装搜索等核心算法未作改动。
+汉化版完成了 **i18n（国际化）适配**：界面文案与程序提示以英文原文为键，经统一的翻译函数加载；语言目录按语言分模块存放在 `qurious_predictor/locales/`（简体中文见 `zh_cn.py`），启动时自动发现。界面语言按 Windows 显示语言自动选择，区域变体会归一到同一语言，缺失的翻译回退英文；界面语言与游戏数据语言分开设置。
+
+目前**界面语言**有 2 种：简体中文与 English；**数据语言**取自本机安装的游戏文本，共 14 种：English、日本語、简体中文、繁體中文、한국어、Deutsch、Français、Italiano、Español、Español (Latinoamérica)、Português (Brasil)、Русский、Polski、العربية。
+
+本版翻译了界面、文档与技能数值补充说明，并小幅调整了布局；预测、炼金、配装搜索等核心算法未作改动。
+
+如果你希望进行本地化翻译，欢迎提交PR，也可以基于这个项目进行修改，只需符合MIT即可。
 
 ## 功能
 
@@ -28,13 +34,13 @@
 
 以目标条件为准，一次扫描所有防具和四种炼化选项，按所需炼化次数从少到多列出最接近条件的结果，适合比较「哪件防具、哪个选项最容易获得目标技能」。这里的目标技能必须由炼化本身新增；没有匹配的装备会注明已检查到的次数。
 
-![目标条件炼化](docs/screenshots/augment-search-all.jpg)
+![目标条件炼化](docs/screenshots/zh/augment-search-all.jpg)
 
 #### 炼化成果排名
 
 用加权技能预设为每件防具、每个选项的炼化打分并排名：每个选项模拟接下来的 N 次炼化，取其中最好的结果参与比较。内置面向 14 种武器终局配装的多套预设：所有技能（剑士 + 枪手）、剑士、枪手、剑士（无属性）、枪手（无属性）；技能权重按获取难度决定，插槽按等级与升级计分。预设可新建、克隆、重命名、删除、导入和导出；排名可按部位、稀有度、选项、最低分与技能条件过滤，并按评分（炼化后的最佳装备）或增益（炼化带来的变化）排序。
 
-![炼化成果排名](docs/screenshots/augment-ranking.jpg)
+![炼化成果排名](docs/screenshots/zh/augment-ranking.jpg)
 
 #### 护石
 
@@ -46,7 +52,7 @@
 
 结果可按护石序号、排名、评分或完美度排序，每种排序显示前 1000 行。每种鉴定方式在存档中都有独立序列，鉴定只推进该方式自己的序列。
 
-![护石预测](docs/screenshots/talisman-prediction.jpg)
+![护石预测](docs/screenshots/zh/talisman-prediction.jpg)
 
 ### 我的装备
 
@@ -54,13 +60,13 @@
 
 为道具箱中的每件防具（下位、上位、大师位，并应用其怪异炼化：防御力、耐性、插槽与技能变化）和每颗护石按排名预设评分。防具获得总排名与同部位排名，护石获得排名与完美度（并标明最佳来源方式）。可按防具/护石视图、部位、名称、技能筛选，也可只看怪异炼化防具。
 
-![装备库](docs/screenshots/armor-box.jpg)
+![装备库](docs/screenshots/zh/armor-box.jpg)
 
 #### 我的配装
 
 列出存档中的当前装备与全部「我的套装」，显示武器、防具、装饰品、护石、技能和评分，并标出每件防具的怪异炼化情况。可把一套配装的技能与武器插槽带入配装器重新搜索，也可分享技能。
 
-![我的配装](docs/screenshots/loadouts.jpg)
+![我的配装](docs/screenshots/zh/loadouts.jpg)
 
 #### 导出
 
@@ -81,9 +87,9 @@ N 没有上限（在 Rust 中运行，数值很大时搜索更慢）。搜索支
 
 炼化次数按序列计算：同费用、同选项的防具共用一条序列，该序列的第 3 次与第 7 次炼化总共算 7 次，而不是 10 次。一次炼化推进序列的幅度取决于抽出的结果，有时也取决于防具，因此同一序列的两件防具只有在第二件的炼化仍排在第一件之后时才能组合，工具会对照存档验证这一点。
 
-![配装器](docs/screenshots/set-builder.jpg)
+![配装器](docs/screenshots/zh/set-builder.jpg)
 
-![配装器：把未来 10000 次怪异炼化与 10000 颗护石计入搜索](docs/screenshots/set-builder-future.jpg)
+![配装器：把未来 10000 次怪异炼化与 10000 颗护石计入搜索](docs/screenshots/zh/set-builder-future.jpg)
 
 #### 已保存套装与规划
 
@@ -106,15 +112,11 @@ N 没有上限（在 Rust 中运行，数值很大时搜索更慢）。搜索支
 
 列出游戏全部 147 个装备技能、说明以及每一级的效果，可按名称或效果搜索。技能说明遵循所选数据语言并回退英文，内容与图标取自本机游戏（含 Sunbreak 更新）。对于游戏文本没有写出数字的技能，提供带来源链接的**数值**补充说明（英文、葡萄牙文、简体中文）；可用「缺失/部分数值」筛选查看数字尚待验证的条目。技能卡上用游戏图标显示可用的装饰品，悬停可查看珠子名称、所需插槽等级与提供的技能点数。该页不需要存档。
 
-![技能](docs/screenshots/skills.jpg)
+![技能](docs/screenshots/zh/skills.jpg)
 
 ### 武器
 
 不依赖存档的武器资料库，覆盖全部 14 种武器类型：可浏览强化树、按名称搜索、按属性/异常状态与稀有度筛选，或只看已完全强化的条目。可排序查看攻击力、会心率（包括混沌武器）、防御力、属性、装饰品插槽与百龙插槽、斩味以及锻造/强化价格；详情包含配方与素材、说明、百龙技能、旋律、瓶、炮击、猎虫等级、弓的蓄力等级与瓶、弩的弹药与操作性能等（视武器类型而定）。斩味按所选「匠」等级显示（基础至 Lv5，使用游戏统一的 400 单位刻度）；「最大槽位斩味加成」默认开启，按游戏中的怪异插槽扩展加成显示自动斩味提升，攻击与属性列仍为基础数值。武器数据与图标来自本机游戏安装（含 Sunbreak），数据布局遵循 mhrice。
-
-### 界面与数据语言
-
-界面语言有简体中文与 English 两种，启动时按 Windows 显示语言自动选择（中文系统使用简体中文，其他系统使用 English，区域变体自动归一到同一语言）。顶栏的「语言」菜单可分别切换**界面语言**（跟随系统或指定语言）与**数据语言**（控制装备、技能、护石等游戏内名称）。界面文案与程序提示来自可扩展的翻译目录，缺失的翻译回退英文。数据语言取自本机安装的游戏文本，共 14 种：English、日本語、简体中文、繁體中文、한국어、Deutsch、Français、Italiano、Español、Español (Latinoamérica)、Português (Brasil)、Русский、Polski、العربية。
 
 ## 工作原理
 
